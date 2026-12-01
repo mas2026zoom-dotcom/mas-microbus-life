@@ -15,6 +15,10 @@ var passengers: PassengerManager
 var towns: Dictionary = {}             # town name -> Town
 var town_stations: Dictionary = {}     # town name -> station Vector3
 var _line_ui: Control
+var walker: PlayerWalker
+var life: LifeManager
+var _on_foot := false
+var _life_ui: Control
 var rig: CameraRig
 var audio: Node
 var hud: Hud
@@ -100,6 +104,8 @@ func _connect() -> void:
 	hud.menu_pressed.connect(_open_settings)
 	hud.refuel_pressed.connect(_open_station)
 	hud.line_pressed.connect(_open_lines)
+	hud.exit_bus_pressed.connect(_on_exit_bus)
+	hud.interact_pressed.connect(_on_interact)
 	hud.layout_saved.connect(func(): SaveSystem.save_game(); hud.toast("مكان الأزرار اتحفظ", "good"))
 	hud.camera_drag.connect(func(rel: Vector2): rig.add_drag(rel))
 	hud.camera_drag_end.connect(rig.end_drag)
@@ -198,10 +204,18 @@ func _physics_process(dt: float) -> void:
 		throttle = 0.0
 		brake = 0.0
 		hb = true
-	bus.input_steer = clampf(steer, -1.0, 1.0)
-	bus.input_throttle = throttle
-	bus.input_brake = brake
-	bus.input_handbrake = hb
+	if _on_foot:
+		walker.input_fwd = throttle - brake * 0.6
+		walker.input_turn = -steer
+		bus.input_steer = 0.0
+		bus.input_throttle = 0.0
+		bus.input_brake = 0.0
+		bus.input_handbrake = true
+	else:
+		bus.input_steer = clampf(steer, -1.0, 1.0)
+		bus.input_throttle = throttle
+		bus.input_brake = brake
+		bus.input_handbrake = hb
 	# safe-driving reward (phase 1 prototype: real trips and fares arrive in phase 3)
 	var metres: float = bus.take_distance()
 	if bus.engine_on and _since_crash > 20.0 and bus.speed_kmh > 5.0:
@@ -224,6 +238,81 @@ func _physics_process(dt: float) -> void:
 		bus.angular_velocity = Vector3.ZERO
 		bus.global_transform = world.spawn_transform
 		hud.toast("رجعناك للطريق", "warn")
+
+# ------------------------------------------------------------ on foot (phase 5)
+func _on_exit_bus() -> void:
+	if not _on_foot:
+		if bus.speed_kmh > 2.0:
+			hud.toast("قف الأول عشان تنزل", "warn")
+			return
+		var door: Vector3 = bus.global_transform * Vector3(2.0, 0.5, 0.3)
+		walker.spawn_at(door, bus.rotation.y)
+		rig.target = walker
+		rig._initialised = false
+		if rig.mode == 0:
+			rig.set_mode(2)   # inside-the-bus camera makes no sense on foot
+		_on_foot = true
+		bus.input_throttle = 0.0
+		bus.input_steer = 0.0
+		bus.input_handbrake = true
+		hud.buttons["exit_bus"].caption = "ركوب"
+		hud.toast("نزلت - امشي بالأزرار، وارجع للباب عشان تركب", "info")
+	else:
+		var door: Vector3 = bus.global_transform * Vector3(1.6, 0.5, 0.3)
+		if walker.global_position.distance_to(door) > 3.5:
+			hud.toast("روح جنب باب المكروباص عشان تركب", "warn")
+			return
+		walker.park()
+		rig.target = bus
+		rig._initialised = false
+		_on_foot = false
+		hud.buttons["exit_bus"].caption = "نزول"
+		hud.toast("ركبت المكروباص", "info")
+
+func _on_interact() -> void:
+	if not _on_foot:
+		hud.toast("انزل من المكروباص الأول", "warn")
+		return
+	var near: Dictionary = life.nearest_interactable()
+	if near.is_empty():
+		hud.toast("مفيش حاجة قريبة - امشي لمحل أو بيت", "info")
+		return
+	if _life_ui != null:
+		return
+	match near["kind"]:
+		"shop":
+			_life_ui = ModalPanels.shop(near["name"], life, _close_life_ui)
+			hud.add_modal(_life_ui)
+		"house":
+			var h: Dictionary = near["data"]
+			_life_ui = ModalPanels.house_door(h, life, _enter_house.bind(h), _close_life_ui)
+			hud.add_modal(_life_ui)
+		"exit":
+			_close_life_ui()
+			life.exit_house()
+
+func _enter_house(h: Dictionary) -> void:
+	_close_life_ui()
+	life.enter_house(h)
+	_life_ui = ModalPanels.house_inside(h, _sleep_in_house, _save_in_house, _exit_house)
+	hud.add_modal(_life_ui)
+
+func _sleep_in_house() -> void:
+	GameState.energy = 100.0
+	SaveSystem.save_game()
+	hud.toast("نمت وصحيت نشيط - الطاقة 100%", "good")
+
+func _save_in_house() -> void:
+	SaveSystem.save_game()
+	hud.toast("اللعبة اتحفظت", "good")
+
+func _exit_house() -> void:
+	_close_life_ui()
+	life.exit_house()
+
+func _close_life_ui() -> void:
+	hud.close_modal(_life_ui)
+	_life_ui = null
 
 # ------------------------------------------------------------ towns and highways (phase 4)
 func _build_region() -> void:
@@ -260,6 +349,19 @@ func _build_region() -> void:
 		var h := Highway.new()
 		h.setup(town_stations[r[0]], town_stations[r[1]])
 		add_child(h)
+	# life systems: walking, shops, houses (phase 5)
+	walker = PlayerWalker.new()
+	add_child(walker)
+	life = LifeManager.new()
+	life.walker = walker
+	life.city = world
+	add_child(life)
+	life.setup_shops([Vector3(98.5, 0, 150), Vector3(188.5, 0, 98.5), Vector3(278.5, 0, 240)], town_stations)
+	life.setup_houses([
+		{"id": "house_improved_d", "name": "بيت محسن - دمنهور", "pos": Vector3(150, 0, 188.5), "price": 5000},
+		{"id": "house_big_d", "name": "بيت كبير - دمنهور", "pos": Vector3(320, 0, 98.5), "price": 12000},
+		{"id": "villa_small_d", "name": "فيلا صغيرة - دمنهور", "pos": Vector3(60, 0, 351.5), "price": 25000},
+	], town_stations)
 
 func _nearest_station_town() -> String:
 	var best := ""
