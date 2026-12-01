@@ -3,9 +3,6 @@ extends Node
 
 const WORLD_LIMIT := 9000.0
 const SIGNAL_WARN_DIST := 200.0
-const SAFE_METRES_PER_REWARD := 200.0
-const SAFE_REWARD_POINTS := 1
-const SAFE_REWARD_MONEY := 5
 
 var world: City
 var bus: Microbus
@@ -28,8 +25,7 @@ var audio: Node
 var hud: Hud
 var _settings_ui: Control
 var _station_ui: Control
-var _safe_acc: float = 0.0
-var _rewards_given: int = 0
+var _map_ui: Control
 var _since_crash: float = 99.0
 var _in_station: bool = false
 var _signal_prev: Dictionary = {}     # stop-line key -> previous signed distance
@@ -97,9 +93,7 @@ func _connect() -> void:
 	hud.horn_changed.connect(bus.set_horn)
 	hud.door_pressed.connect(bus.toggle_door)
 	hud.camera_pressed.connect(func(): hud.toast("الكاميرا: " + rig.cycle(), "info"))
-	hud.map_pressed.connect(func():
-		hud.map_large = not hud.map_large
-		hud.layout())
+	hud.map_pressed.connect(_toggle_big_map)
 	hud.ind_left_pressed.connect(func(): bus.set_indicator(-1))
 	hud.ind_right_pressed.connect(func(): bus.set_indicator(1))
 	hud.gear_up_pressed.connect(bus.shift_up)
@@ -231,19 +225,9 @@ func _physics_process(dt: float) -> void:
 		bus.input_throttle = throttle
 		bus.input_brake = brake
 		bus.input_handbrake = hb
-	# safe-driving reward (phase 1 prototype: real trips and fares arrive in phase 3)
-	var metres: float = bus.take_distance()
-	if bus.engine_on and _since_crash > 20.0 and bus.speed_kmh > 5.0:
-		_safe_acc += metres
-		GameState.total_distance_m += metres
-		if _safe_acc >= SAFE_METRES_PER_REWARD:
-			_safe_acc -= SAFE_METRES_PER_REWARD
-			_rewards_given += 1
-			GameState.points += SAFE_REWARD_POINTS
-			GameState.money += SAFE_REWARD_MONEY
-			GameState.stats_changed.emit()
-			if _rewards_given % 5 == 0:
-				hud.toast("قيادة آمنة: +%d نقاط و +%d ج" % [SAFE_REWARD_POINTS * 5, SAFE_REWARD_MONEY * 5], "good")
+	# v0.2: points come from delivered passengers, money from fares - no
+	# per-distance handouts (the user called the old accounting wrong).
+	GameState.total_distance_m += bus.take_distance()
 	_process_signals()
 	# out of bounds / fell through: put the bus back on the road
 	var p: Vector3 = bus.global_position
@@ -329,6 +313,21 @@ func _close_life_ui() -> void:
 	hud.close_modal(_life_ui)
 	_life_ui = null
 
+# ------------------------------------------------------------ big map (v0.2)
+func _toggle_big_map() -> void:
+	if _map_ui != null:
+		hud.close_modal(_map_ui)
+		_map_ui = null
+		hud.buttons["map"].lit = false
+		return
+	var bm := BigMap.new()
+	bm.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bm.setup(town_stations, TownData.ROADS)
+	bm.closed.connect(_toggle_big_map)
+	_map_ui = bm
+	hud.add_modal(bm)
+	hud.buttons["map"].lit = true
+
 # ------------------------------------------------------------ towns and highways (phase 4)
 func _build_region() -> void:
 	# desert/field ground for the whole governorate map
@@ -364,6 +363,43 @@ func _build_region() -> void:
 		var h := Highway.new()
 		h.setup(town_stations[r[0]], town_stations[r[1]])
 		add_child(h)
+	_build_fields()
+
+## Field patches between the towns: varied greens and soil (v0.2 visuals).
+func _build_fields() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 909
+	var fcols := [Color(0.24, 0.5, 0.14), Color(0.52, 0.62, 0.2), Color(0.62, 0.5, 0.24), Color(0.18, 0.42, 0.14), Color(0.66, 0.6, 0.3), Color(0.4, 0.56, 0.18)]
+	var fmats: Array = []
+	for c in fcols:
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = c
+		fm.albedo_texture = GameTextures.grass()
+		fm.uv1_triplanar = true
+		fm.uv1_scale = Vector3.ONE * 0.05
+		fm.roughness = 1.0
+		fmats.append(fm)
+	for i in range(140):
+		var fp := Vector3(rng.randf_range(-3300.0, 4500.0), 0, rng.randf_range(-6200.0, 8100.0))
+		var fsx := rng.randf_range(220.0, 520.0)
+		var fsz := rng.randf_range(220.0, 520.0)
+		var skip := false
+		for tname in town_stations:
+			var rad: float = (430.0 if tname == "دمنهور" else 230.0) + maxf(fsx, fsz) * 0.5
+			if Vector2(fp.x - town_stations[tname].x, fp.z - town_stations[tname].z).length() < rad:
+				skip = true
+				break
+		if skip:
+			continue
+		var fmi := MeshInstance3D.new()
+		var fbm := BoxMesh.new()
+		fbm.size = Vector3(fsx, 0.06, fsz)
+		fmi.mesh = fbm
+		fmi.material_override = fmats[rng.randi() % fmats.size()]
+		fmi.position = fp + Vector3(0, -0.02, 0)
+		fmi.rotation.y = rng.randf_range(0.0, PI)
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(fmi)
 	# life systems: walking, shops, houses (phase 5)
 	walker = PlayerWalker.new()
 	add_child(walker)
@@ -554,6 +590,11 @@ func _process_signals() -> void:
 	_update_line_label()
 
 func _process(_dt: float) -> void:
+	if _map_ui != null:
+		_map_ui.bus_pos = bus.global_position
+		_map_ui.bus_fwd = -bus.global_transform.basis.z
+		var parts: PackedStringArray = GameState.current_line.split(" - ")
+		_map_ui.line_to = parts[1] if parts.size() == 2 else ""
 	var near_station: bool = world.in_fuel_area(bus) and bus.speed_kmh < 3.0
 	hud.workshop_prompt = _in_workshop() and bus.speed_kmh < 3.0 and not hud.modal_open
 	hud.update_values(bus, near_station and not hud.modal_open)
