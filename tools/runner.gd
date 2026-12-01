@@ -50,6 +50,24 @@ func _physics_process(_dt: float) -> void:
 	if sim == "redlight":
 		_sim_redlight()
 		return
+	if sim == "saveload":
+		if _pframes == 10:
+			GameState.money = 4321
+			GameState.points = 77
+			GameState.fuel = 33.5
+			GameState.time_of_day = 21.25
+			GameState.missions["test_marker"] = "yes"
+			SaveSystem.save_game()
+			GameState.money = 0
+			GameState.points = 0
+			GameState.fuel = 0.0
+			GameState.time_of_day = 5.0
+			GameState.missions = {}
+			SaveSystem.load_game()
+			var ok: bool = GameState.money == 4321 and GameState.points == 77 and absf(GameState.fuel - 33.5) < 0.01 and absf(GameState.time_of_day - 21.25) < 0.01 and GameState.missions.get("test_marker") == "yes"
+			print("SIM saveload ", "PASS" if ok else "FAIL", " money=", GameState.money, " points=", GameState.points, " fuel=", GameState.fuel, " tod=", GameState.time_of_day, " marker=", GameState.missions.get("test_marker"))
+			get_tree().quit()
+		return
 	if sim == "board":
 		if _pframes == 1:
 			main.bus.global_position = Vector3(45, 1.2, 36)
