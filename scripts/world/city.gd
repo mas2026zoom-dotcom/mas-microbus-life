@@ -85,51 +85,50 @@ func _multimesh(mesh: Mesh, transforms: Array, m: Material) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-func _wall_texture() -> ImageTexture:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	img.fill(Color(1, 1, 1))
-	for y in range(14, 46):
-		for x in range(18, 46):
-			img.set_pixel(x, y, Color(0.16, 0.22, 0.3))
-	for x in range(10, 54):
-		img.set_pixel(x, 48, Color(0.62, 0.62, 0.62))
-		img.set_pixel(x, 49, Color(0.62, 0.62, 0.62))
-		img.set_pixel(x, 50, Color(0.55, 0.55, 0.55))
-	for y in range(0, 64):
-		img.set_pixel(0, y, Color(0.85, 0.85, 0.85))
-	return ImageTexture.create_from_image(img)
+func _tex_mat(c: Color, tex: Texture2D, uv_scale: float, rough: float = 0.95) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.albedo_texture = tex
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * uv_scale
+	m.roughness = rough
+	return m
 
 # ------------------------------------------------------------ environment
 func _build_environment() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.55, 0.85)
-	sky_mat.sky_horizon_color = Color(0.78, 0.86, 0.93)
-	sky_mat.ground_horizon_color = Color(0.78, 0.82, 0.8)
-	sky_mat.ground_bottom_color = Color(0.45, 0.5, 0.42)
+	sky_mat.sky_top_color = Color(0.19, 0.46, 0.86)
+	sky_mat.sky_horizon_color = Color(0.74, 0.85, 0.94)
+	sky_mat.ground_horizon_color = Color(0.82, 0.84, 0.78)
+	sky_mat.ground_bottom_color = Color(0.48, 0.52, 0.4)
+	sky_mat.sun_angle_max = 30.0
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.78, 0.84, 0.9)
-	env.fog_density = 0.0012
+	env.fog_density = 0.0011
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
-	sun.light_energy = 0.95
+	sun.light_color = Color(1.0, 0.96, 0.87)
+	sun.light_energy = 1.05
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 110.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 
 func _build_ground() -> void:
-	var m := MicrobusBuilder.mat(Color(0.3, 0.33, 0.19), 1.0)
+	var m := _tex_mat(Color(0.42, 0.5, 0.28), GameTextures.grass(), 0.125, 1.0)
 	var g := _solid(Vector3(4000, 2, 4000), Vector3(BLOCK * GRID * 0.5, -1.03, BLOCK * GRID * 0.5), m, 0.0, "ground")
 	var pm := PhysicsMaterial.new()
 	pm.friction = 1.0
@@ -137,9 +136,9 @@ func _build_ground() -> void:
 
 # ------------------------------------------------------------ roads
 func _build_roads() -> void:
-	var asphalt := MicrobusBuilder.mat(Color(0.2, 0.2, 0.22), 0.95)
+	var asphalt := _tex_mat(Color(0.24, 0.24, 0.26), GameTextures.asphalt(), 0.25, 0.95)
 	var white := MicrobusBuilder.mat(Color(0.92, 0.92, 0.9), 0.8)
-	var walk := MicrobusBuilder.mat(Color(0.68, 0.66, 0.62), 0.95)
+	var walk := _tex_mat(Color(0.75, 0.72, 0.67), GameTextures.sidewalk(), 0.3125, 0.95)
 	var span: float = BLOCK * GRID
 	var center: float = span * 0.5
 	# one long slab per street, plus a sidewalk strip on each side
@@ -211,16 +210,15 @@ func _near_intersection(p: Vector3) -> float:
 
 # ------------------------------------------------------------ buildings
 func _build_buildings() -> void:
-	var tex: ImageTexture = _wall_texture()
-	var tints := [Color(0.93, 0.86, 0.7), Color(0.88, 0.7, 0.55), Color(0.95, 0.8, 0.8), Color(0.75, 0.85, 0.9), Color(0.9, 0.9, 0.82), Color(0.82, 0.66, 0.5), Color(0.7, 0.78, 0.62)]
+	# Egyptian street palette: cream, brick, pastel, white
+	var tints := [Color(0.95, 0.88, 0.72), Color(0.78, 0.48, 0.34), Color(0.95, 0.82, 0.82), Color(0.72, 0.84, 0.92), Color(0.94, 0.93, 0.84), Color(0.86, 0.68, 0.5), Color(0.68, 0.78, 0.6), Color(0.9, 0.76, 0.6)]
 	for c in tints:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.albedo_texture = tex
-		m.uv1_triplanar = true
-		m.uv1_scale = Vector3(0.3125, 0.3125, 0.3125)
-		m.roughness = 0.95
-		_wall_materials.append(m)
+		_wall_materials.append(_tex_mat(c, GameTextures.facade(_wall_materials.size()), 0.15625, 0.95))
+	var shop_tints := [Color(0.95, 0.9, 0.8), Color(0.85, 0.85, 0.9), Color(0.9, 0.85, 0.75)]
+	var shop_mats: Array = []
+	for c in shop_tints:
+		shop_mats.append(_tex_mat(c, GameTextures.shop(), 0.3125, 0.9))
+	var parapet := MicrobusBuilder.mat(Color(0.45, 0.38, 0.32), 0.95)
 	# fill each block's inner edges with buildings; keep block (0,0) clear for
 	# the microbus station and the fuel station block clear too
 	for bi in range(GRID):
@@ -239,11 +237,23 @@ func _build_buildings() -> void:
 				var h: float = _rng.randf_range(9.0, 27.0)
 				var off: float = ROAD_WIDTH * 0.5 + SIDEWALK_W + 1.0 + dep * 0.5
 				var mat: StandardMaterial3D = _wall_materials[_rng.randi() % _wall_materials.size()]
-				_solid(Vector3(w, h, dep), Vector3(bx + t, h * 0.5, bz + off), mat, 0.0, "obstacle", 320.0)
+				_dressed_building(Vector3(bx + t, 0, bz + off), Vector3(w, h, dep), mat, parapet, shop_mats, 0)
 				var h2: float = _rng.randf_range(9.0, 24.0)
 				var w2: float = _rng.randf_range(10.0, 16.0)
-				_solid(Vector3(dep, h2, w2), Vector3(bx + off, h2 * 0.5, bz + t), _wall_materials[_rng.randi() % _wall_materials.size()], 0.0, "obstacle", 320.0)
+				_dressed_building(Vector3(bx + off, 0, bz + t), Vector3(dep, h2, w2), _wall_materials[_rng.randi() % _wall_materials.size()], parapet, shop_mats, 1)
 				t += _rng.randf_range(24.0, 32.0)
+
+## One building plus its dressing: roof parapet and a street-level shopfront
+## strip facing the street. face: 0 = front is -Z, 1 = front is -X.
+func _dressed_building(base: Vector3, size: Vector3, mat: Material, parapet: Material, shop_mats: Array, face: int) -> void:
+	_solid(size, base + Vector3(0, size.y * 0.5, 0), mat, 0.0, "obstacle", 320.0)
+	_mesh_only(_box(size.x + 0.35, 0.7, size.z + 0.35), base + Vector3(0, size.y + 0.3, 0), parapet)
+	if _rng.randf() < 0.55:
+		var sm: Material = shop_mats[_rng.randi() % shop_mats.size()]
+		if face == 0:
+			_mesh_only(_box(size.x * 0.92, 3.0, 0.28), base + Vector3(0, 1.5, -size.z * 0.5 - 0.06), sm)
+		else:
+			_mesh_only(_box(0.28, 3.0, size.z * 0.92), base + Vector3(-size.x * 0.5 - 0.06, 1.5, 0), sm)
 
 # ------------------------------------------------------------ trees and lamps
 func _build_trees_and_lamps() -> void:
