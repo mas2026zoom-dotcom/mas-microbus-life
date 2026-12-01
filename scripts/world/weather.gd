@@ -73,17 +73,17 @@ func _physics_process(dt: float) -> void:
 	var sky_mat := (city.env.sky as Sky).sky_material as ProceduralSkyMaterial
 	var dim: float = 0.55 if raining else 1.0
 	var f: float = day_f * dim
-	sky_mat.sky_top_color = Color(0.05, 0.08, 0.16).lerp(Color(0.32, 0.55, 0.85), f)
-	sky_mat.sky_horizon_color = Color(0.10, 0.12, 0.18).lerp(Color(0.78, 0.86, 0.93), f)
-	sky_mat.ground_horizon_color = Color(0.08, 0.09, 0.12).lerp(Color(0.78, 0.82, 0.8), f)
-	sky_mat.ground_bottom_color = Color(0.03, 0.04, 0.05).lerp(Color(0.45, 0.5, 0.42), f)
-	city.env.ambient_light_energy = lerpf(0.12, 0.55, f)
+	sky_mat.sky_top_color = Color(0.05, 0.08, 0.16).lerp(Color(0.19, 0.46, 0.86), f)
+	sky_mat.sky_horizon_color = Color(0.10, 0.12, 0.18).lerp(Color(0.74, 0.85, 0.94), f)
+	sky_mat.ground_horizon_color = Color(0.08, 0.09, 0.12).lerp(Color(0.82, 0.84, 0.78), f)
+	sky_mat.ground_bottom_color = Color(0.03, 0.04, 0.05).lerp(Color(0.48, 0.52, 0.4), f)
+	city.env.ambient_light_energy = lerpf(0.17, 0.62, f)
 	city.env.fog_density = lerpf(0.0032, 0.0012, day_f) + (0.0022 if raining else 0.0)
 	city.env.fog_light_color = Color(0.25, 0.28, 0.34).lerp(Color(0.78, 0.84, 0.9), f)
 	# sun tracks the hour (rises 6, sets 18); weak at night
 	var elev: float = sin((h - 6.0) / 12.0 * PI) * 70.0
 	city.sun.rotation_degrees = Vector3(-maxf(elev, 4.0), 35.0, 0.0)
-	city.sun.light_energy = lerpf(0.05, 0.95, f)
+	city.sun.light_energy = lerpf(0.06, 1.05, f)
 	city.sun.shadow_enabled = day_f > 0.05 and quality > 0
 	_rain.amount = [250, 450, 700][clampi(quality, 0, 2)]
 
