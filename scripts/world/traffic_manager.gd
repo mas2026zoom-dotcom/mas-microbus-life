@@ -32,7 +32,7 @@ class Lane:
 
 func _ready() -> void:
 	_rng.seed = 77
-	var kinds := ["car", "car", "car", "taxi", "taxi", "microbus", "microbus", "tuktuk", "tuktuk", "truck"]
+	var kinds := ["car", "car", "car", "taxi", "taxi", "microbus", "microbus", "tuktuk", "pickup", "truck", "donkey"]
 	for i in range(COUNT):
 		var v := NpcVehicle.new()
 		v.setup(kinds[_rng.randi() % kinds.size()], _rng)
