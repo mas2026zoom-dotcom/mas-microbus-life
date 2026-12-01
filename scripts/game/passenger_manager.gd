@@ -15,7 +15,7 @@ const FINE_DANGER_STOP := 20
 const FINE_BLOCK_TRAFFIC := 10
 
 ## Named city stops (curb points). The station itself is the first entry.
-const STOPS := {
+const CITY_STOPS := {
 	"الموقف": Vector3(45, 0, 45),
 	"السوق": Vector3(98.5, 0, 98.5),
 	"المستشفى": Vector3(278.5, 0, 98.5),
@@ -27,6 +27,9 @@ const STOPS := {
 
 var city: City
 var bus: Microbus
+var stops: Dictionary = {}           # stop name -> Vector3 (city + town stations)
+var _line_from := ""                 # active route filter; "" = accept everyone
+var _line_to := ""
 
 var riding: Array = []               # [{"dest": String, "warned": bool}]
 var _groups: Array = []              # waiting/boarding groups and hailers
@@ -40,6 +43,8 @@ var count_text := ""                 # written to hud.passengers_label by main
 
 func _ready() -> void:
 	_rng.seed = 2026
+	for k in CITY_STOPS:
+		stops[k] = CITY_STOPS[k]
 	# waiting groups at the station shelter
 	for i in range(STATION_GROUPS):
 		var pos := Vector3(38.0 + float(i) * 4.5, 0, 30.0)
@@ -49,7 +54,7 @@ func _ready() -> void:
 		_groups.append(_make_group(_rand_curb(), "", true))
 
 func _rand_dest(near_name: String) -> String:
-	var names: Array = STOPS.keys()
+	var names: Array = stops.keys()
 	names.erase(near_name)
 	return names[_rng.randi() % names.size()]
 
@@ -66,8 +71,8 @@ func _rand_curb() -> Vector3:
 func _nearest_stop_name(pos: Vector3) -> String:
 	var best := ""
 	var best_d := 1e9
-	for n in STOPS:
-		var d: float = pos.distance_to(STOPS[n])
+	for n in stops:
+		var d: float = pos.distance_to(stops[n])
 		if d < best_d:
 			best_d = d
 			best = n
@@ -123,7 +128,37 @@ func _make_group(pos: Vector3, dest: String, hailer: bool) -> Dictionary:
 	if hailer:
 		marker = _make_marker()
 		figures[0].add_child(marker)
-	return {"pos": pos, "dest": dest, "left": count, "figures": figures, "hailer": hailer, "marker": marker, "boarding": false}
+	return {"pos": pos, "dest": dest, "left": count, "figures": figures, "hailer": hailer, "marker": marker, "boarding": false, "town": "دمنهور"}
+
+## The town a stop belongs to: city stops are Damanhur, "موقف X" belongs to X.
+func _town_of_stop(stop_name: String) -> String:
+	if stop_name.begins_with("موقف ") and stop_name != "موقف":
+		return stop_name.substr(5)
+	return "دمنهور"
+
+## Register another town's station: stop plus two waiting groups whose
+## destinations follow the road network (connected towns and Damanhur stops).
+func add_town_station(town: String, pos: Vector3) -> void:
+	stops["موقف " + town] = pos
+	var dests: Array = []
+	for n in TownData.connected(town):
+		dests.append("موقف " + n if n != "دمنهور" else "الموقف")
+	if town == "دمنهور":
+		return
+	for i in range(2):
+		var gpos := pos + Vector3(_rng.randf_range(-8.0, 8.0), 0, _rng.randf_range(4.0, 10.0))
+		var g := _make_group(gpos, "", true)
+		g["town"] = town
+		g["dest"] = dests[_rng.randi() % dests.size()] if not dests.is_empty() else "الموقف"
+		g["marker"].text = "✋"
+		_groups.append(g)
+
+func set_line(from_town: String, to_town: String) -> void:
+	_line_from = from_town
+	_line_to = to_town
+
+func line_active() -> bool:
+	return _line_from != ""
 
 func _door_pos() -> Vector3:
 	return bus.global_transform * Vector3(1.4, 0.03, 0.3)
@@ -156,8 +191,10 @@ func _update_groups(dt: float, stopped: bool) -> void:
 		if stopped and d < BOARD_RANGE and riding.size() + _walkers.size() >= CAPACITY and _complaint_cd <= 0.0:
 			_complaint_cd = 10.0
 			GameState.message.emit("المكروباص مليان (%d راكب) - الركاب مش هيركبوا" % CAPACITY, "warn")
+		# route filter (spec: لا يتم تحميل الركاب الذين لا يتناسب مقصدهم مع خط السير)
+		var route_ok: bool = _line_from == "" or (g["town"] == _line_from and _town_of_stop(g["dest"]) == _line_to)
 		# boarding: stopped next to the group and there is room
-		if stopped and d < BOARD_RANGE and riding.size() + _walkers.size() < CAPACITY:
+		if stopped and d < BOARD_RANGE and route_ok and riding.size() + _walkers.size() < CAPACITY:
 			if not g["boarding"]:
 				g["boarding"] = true
 				_send_walker_to_bus(g)
@@ -216,7 +253,7 @@ func _update_alighting(stopped: bool) -> void:
 	var bp: Vector3 = bus.global_position
 	# warn once per passenger when their stop is near
 	for r in riding:
-		if not r["warned"] and bp.distance_to(STOPS[r["dest"]]) < 45.0:
+		if not r["warned"] and bp.distance_to(stops[r["dest"]]) < 45.0:
 			r["warned"] = true
 			GameState.message.emit("راكب عايز ينزل: " + r["dest"], "warn")
 	if not stopped:
@@ -224,7 +261,7 @@ func _update_alighting(stopped: bool) -> void:
 	# who gets off here?
 	var getting_off: Array = []
 	for r in riding:
-		if bp.distance_to(STOPS[r["dest"]]) < ALIGHT_RANGE:
+		if bp.distance_to(stops[r["dest"]]) < ALIGHT_RANGE:
 			getting_off.append(r)
 	if getting_off.is_empty():
 		return
@@ -251,7 +288,7 @@ func _evaluate_stop_place() -> void:
 	_stop_eval_done = true
 	var bp: Vector3 = bus.global_position
 	# inside the station yard is always fine
-	if bp.distance_to(STOPS["الموقف"]) < 30.0:
+	if bp.distance_to(stops["الموقف"]) < 30.0:
 		return
 	# dangerous: stopped at a signalised intersection
 	for tl in city.traffic_lights:
