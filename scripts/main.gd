@@ -1,7 +1,7 @@
 extends Node
 ## Wires the game together: world, bus, camera, audio, HUD, save, rules.
 
-const WORLD_LIMIT := 700.0
+const WORLD_LIMIT := 9000.0
 const SIGNAL_WARN_DIST := 200.0
 const SAFE_METRES_PER_REWARD := 200.0
 const SAFE_REWARD_POINTS := 1
@@ -12,6 +12,9 @@ var bus: Microbus
 var traffic: TrafficManager
 var pedestrians: PedestrianManager
 var passengers: PassengerManager
+var towns: Dictionary = {}             # town name -> Town
+var town_stations: Dictionary = {}     # town name -> station Vector3
+var _line_ui: Control
 var rig: CameraRig
 var audio: Node
 var hud: Hud
@@ -44,6 +47,7 @@ func _ready() -> void:
 	passengers.city = world
 	passengers.bus = bus
 	add_child(passengers)
+	_build_region()
 	rig = CameraRig.new()
 	add_child(rig)
 	rig.target = bus
@@ -95,6 +99,7 @@ func _connect() -> void:
 	hud.trans_pressed.connect(bus.toggle_transmission)
 	hud.menu_pressed.connect(_open_settings)
 	hud.refuel_pressed.connect(_open_station)
+	hud.line_pressed.connect(_open_lines)
 	hud.layout_saved.connect(func(): SaveSystem.save_game(); hud.toast("مكان الأزرار اتحفظ", "good"))
 	hud.camera_drag.connect(func(rel: Vector2): rig.add_drag(rel))
 	hud.camera_drag_end.connect(rig.end_drag)
@@ -220,6 +225,97 @@ func _physics_process(dt: float) -> void:
 		bus.global_transform = world.spawn_transform
 		hud.toast("رجعناك للطريق", "warn")
 
+# ------------------------------------------------------------ towns and highways (phase 4)
+func _build_region() -> void:
+	# desert/field ground for the whole governorate map
+	var g := StaticBody3D.new()
+	g.position = Vector3(180, -1.08, 900)
+	var gmi := MeshInstance3D.new()
+	var gbm := BoxMesh.new()
+	gbm.size = Vector3(22000, 2, 24000)
+	gmi.mesh = gbm
+	gmi.material_override = MicrobusBuilder.mat(Color(0.55, 0.62, 0.45), 0.98)
+	g.add_child(gmi)
+	var gcs := CollisionShape3D.new()
+	var gbs := BoxShape3D.new()
+	gbs.size = gbm.size
+	gcs.shape = gbs
+	g.add_child(gcs)
+	g.add_to_group("ground")
+	add_child(g)
+	# towns (Damanhur already exists as the City)
+	for tname in TownData.TOWNS:
+		var td: Dictionary = TownData.TOWNS[tname]
+		if tname == "دمنهور":
+			town_stations[tname] = td["pos"]
+			continue
+		var t := Town.new()
+		t.setup(tname, td["pos"], int(td["blocks"]), int(td["seed"]), world)
+		add_child(t)
+		towns[tname] = t
+		town_stations[tname] = t.station_pos
+		passengers.add_town_station(tname, t.station_pos)
+	# intercity highways
+	for r in TownData.ROADS:
+		var h := Highway.new()
+		h.setup(town_stations[r[0]], town_stations[r[1]])
+		add_child(h)
+
+func _nearest_station_town() -> String:
+	var best := ""
+	var best_d := 45.0
+	for tname in town_stations:
+		var d: float = bus.global_position.distance_to(town_stations[tname])
+		if d < best_d:
+			best_d = d
+			best = tname
+	return best
+
+func _open_lines() -> void:
+	if _line_ui != null:
+		return
+	var town := _nearest_station_town()
+	if town == "":
+		hud.toast("لازم تكون جوه موقف عشان تختار الخط", "warn")
+		return
+	if bus.speed_kmh > 3.0:
+		hud.toast("قف الأول عشان تختار الخط", "warn")
+		return
+	var ls: Array = []
+	for dest in TownData.connected(town):
+		var km: float = town_stations[town].distance_to(town_stations[dest]) / 100.0
+		ls.append({"to": dest, "km": km})
+	_line_ui = ModalPanels.lines(town, ls, _on_line_picked.bind(town), _close_lines)
+	hud.add_modal(_line_ui)
+
+func _on_line_picked(dest: String, from_town: String) -> void:
+	_close_lines()
+	if dest == "":
+		passengers.set_line("", "")
+		GameState.current_line = ""
+		hud.toast("خط داخلي - كل ركاب " + from_town + " هيركبوا", "info")
+	else:
+		passengers.set_line(from_town, dest)
+		GameState.current_line = from_town + " - " + dest
+		hud.toast("خط " + GameState.current_line + " - بس ركاب " + dest + " هيركبوا", "good")
+
+func _close_lines() -> void:
+	hud.close_modal(_line_ui)
+	_line_ui = null
+
+func _update_line_label() -> void:
+	if GameState.current_line == "":
+		hud.line_label.text = ""
+		return
+	var parts: PackedStringArray = GameState.current_line.split(" - ")
+	if parts.size() != 2 or not town_stations.has(parts[1]):
+		hud.line_label.text = ""
+		return
+	var d: float = bus.global_position.distance_to(town_stations[parts[1]])
+	var km: float = d / 100.0
+	var mins: int = int(ceil(km / 0.6))   # ~36 km/h average
+	hud.line_label.text = "خط %s • متبقي %.1f كم • ~%d د" % [GameState.current_line, km, mins]
+
 # ------------------------------------------------------------ traffic lights
 func _process_signals() -> void:
 	var fwd: Vector3 = -bus.global_transform.basis.z
@@ -264,6 +360,7 @@ func _process_signals() -> void:
 	hud.signal_label.text = best_txt
 	hud.passengers_label.text = passengers.count_text
 	hud.hail_label.text = passengers.hail_text
+	_update_line_label()
 
 func _process(_dt: float) -> void:
 	var near_station: bool = world.in_fuel_area(bus) and bus.speed_kmh < 3.0
