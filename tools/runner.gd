@@ -12,6 +12,7 @@ var _drive_thr := 0.0
 var _drive_steer := 0.0
 var main: Node
 var sim := ""
+var _force_rain := false
 var _sim_done := false
 
 func _ready() -> void:
@@ -23,6 +24,10 @@ func _ready() -> void:
 			drive = a.substr(6)
 		elif a.begins_with("sim="):
 			sim = a.substr(4)
+		elif a.begins_with("time="):
+			GameState.time_of_day = float(a.substr(5))
+		elif a.begins_with("rain="):
+			_force_rain = a.substr(5) == "1"
 		elif a == "engine":
 			start_engine = true
 		elif a.is_valid_int():
@@ -39,6 +44,9 @@ func _physics_process(_dt: float) -> void:
 	if main == null:
 		return
 	_pframes += 1
+	if _force_rain and main.get("weather") != null:
+		main.weather.raining = true
+		main.weather._change_in = 9999.0
 	if sim == "redlight":
 		_sim_redlight()
 		return
@@ -98,6 +106,16 @@ func _physics_process(_dt: float) -> void:
 			main._on_exit_bus()
 			main.walker.global_position = Vector3(98.5, 0.5, 142)
 			main.walker.rotation.y = PI
+		return
+	if sim == "missions":
+		if _pframes == 1:
+			main.bus.global_position = Vector3(45, 1.2, 60)
+			main.bus.linear_velocity = Vector3.ZERO
+		if _pframes == 240:
+			var done: Array = GameState.missions.get("done", [])
+			print("SIM missions done=", done, " money=", GameState.money, " points=", GameState.points)
+			print("SIM missions ", "PASS" if done.has("go_station") else "CHECK")
+			get_tree().quit()
 		return
 	if sim == "peds":
 		var pm: PedestrianManager = main.pedestrians
