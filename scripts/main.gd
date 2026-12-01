@@ -11,6 +11,7 @@ var world: City
 var bus: Microbus
 var traffic: TrafficManager
 var pedestrians: PedestrianManager
+var passengers: PassengerManager
 var rig: CameraRig
 var audio: Node
 var hud: Hud
@@ -39,6 +40,10 @@ func _ready() -> void:
 	add_child(traffic)
 	pedestrians = PedestrianManager.new()
 	add_child(pedestrians)
+	passengers = PassengerManager.new()
+	passengers.city = world
+	passengers.bus = bus
+	add_child(passengers)
 	rig = CameraRig.new()
 	add_child(rig)
 	rig.target = bus
@@ -257,6 +262,8 @@ func _process_signals() -> void:
 				best_d = ahead
 				best_txt = "متبقي %d م على الإشارة" % int(ahead)
 	hud.signal_label.text = best_txt
+	hud.passengers_label.text = passengers.count_text
+	hud.hail_label.text = passengers.hail_text
 
 func _process(_dt: float) -> void:
 	var near_station: bool = world.in_fuel_area(bus) and bus.speed_kmh < 3.0
