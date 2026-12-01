@@ -12,6 +12,8 @@ var _drive_thr := 0.0
 var _drive_steer := 0.0
 var main: Node
 var sim := ""
+var _p0 := 0
+var _m0 := 0
 var _force_rain := false
 var _sim_done := false
 
@@ -79,8 +81,13 @@ func _physics_process(_dt: float) -> void:
 			print("SIM board ", "PASS" if n >= 2 else "FAIL", " riding=", n)
 			get_tree().quit()
 		return
+	if sim == "bigmap":
+		if _pframes == 5:
+			main._toggle_big_map()
+		return
 	if sim == "alight":
 		if _pframes == 1:
+			_p0 = GameState.points
 			main.bus.global_position = Vector3(45, 1.2, 36)
 			main.bus.linear_velocity = Vector3.ZERO
 			print("SIM alight: boarding phase")
@@ -97,8 +104,10 @@ func _physics_process(_dt: float) -> void:
 		if _pframes == 700:
 			var left: int = main.passengers.riding.size()
 			var paid: int = GameState.total_fares
-			print("SIM alight riding_left=", left, " fares=", paid, " delivered=", GameState.passengers_delivered)
-			print("SIM alight ", "PASS" if paid > 0 and GameState.passengers_delivered > 0 else "FAIL")
+			var dp: int = GameState.points - _p0
+			print("SIM alight riding_left=", left, " fares=", paid, " delivered=", GameState.passengers_delivered, " points_delta=", dp)
+			var pts_ok: bool = dp >= 2 * GameState.passengers_delivered  # missions may add their own
+			print("SIM alight ", "PASS" if paid > 0 and GameState.passengers_delivered > 0 and pts_ok else "FAIL")
 			get_tree().quit()
 		return
 	if sim == "walk":
@@ -179,18 +188,21 @@ func _sim_redlight() -> void:
 		main.bus.global_position = Vector3(93.2, 1.0, 60.0)
 		main.bus.rotation = Vector3(0, PI, 0)   # facing +Z toward node (1,1)
 		main.bus.engine_on = true
+		GameState.points = 10   # so the -5 deduction is observable (points clamp at 0)
+		_p0 = GameState.points
+		_m0 = GameState.money
 		print("SIM start money=", GameState.money, " points=", GameState.points)
 	if _pframes < 60 * 11:
 		main.hud.buttons["gas"].is_down = true
 	if _pframes == 60 * 12 and not _sim_done:   # ~12 s of driving
 		_sim_done = true
 		main.hud.buttons["gas"].is_down = false
-		var dm: int = GameState.money - 500
-		var dp: int = GameState.points - 0
+		var dm: int = GameState.money - _m0
+		var dp: int = GameState.points - _p0
 		print("SIM end money=", GameState.money, " points=", GameState.points, " delta=", dm, ",", dp)
 		print("SIM bus z=", main.bus.global_position.z, " speed=", main.bus.speed_kmh)
-		if dm == -50 and dp == 0:
-			print("SIM redlight PASS (one 50 EGP fine; points clamp at 0 by design)")
+		if dm == -50 and dp == -5:
+			print("SIM redlight PASS (one 50 EGP fine + 5 points deduction)")
 		elif dm == 0 and dp == 0:
 			print("SIM redlight FAIL (no fine)")
 		else:
