@@ -7,6 +7,7 @@ const SIGNAL_WARN_DIST := 200.0
 var world: City
 var bus: Microbus
 var traffic: TrafficManager
+var road_traffic: RoadTraffic
 var pedestrians: PedestrianManager
 var passengers: PassengerManager
 var towns: Dictionary = {}             # town name -> Town
@@ -138,6 +139,8 @@ func apply_settings() -> void:
 		weather.quality = q
 	if traffic != null:
 		traffic.set_max_active([8, 11, 14][q])
+	if road_traffic != null:
+		road_traffic.set_max_active([12, 20, 30][q])
 	if pedestrians != null:
 		pedestrians.set_max_active([10, 14, 18][q])
 	hud.layout()
@@ -359,10 +362,24 @@ func _build_region() -> void:
 		town_stations[tname] = t.station_pos
 		passengers.add_town_station(tname, t.station_pos)
 	# intercity highways
+	road_traffic = RoadTraffic.new()
+	road_traffic.bus = bus
+	add_child(road_traffic)
+	var hw_kinds := ["car", "car", "car", "taxi", "microbus", "microbus", "microbus", "pickup", "pickup", "truck", "tuktuk"]
 	for r in TownData.ROADS:
 		var h := Highway.new()
 		h.setup(town_stations[r[0]], town_stations[r[1]])
 		add_child(h)
+		var a: Vector3 = town_stations[r[0]]
+		var b: Vector3 = town_stations[r[1]]
+		var hl: float = a.distance_to(b)
+		road_traffic.add_segment(a, b, 3.0, clampi(int(hl / 260.0) + 2, 3, 12), 60.0, hw_kinds)
+	# slow local traffic on each town's main street
+	var tk := ["tuktuk", "tuktuk", "donkey", "car", "pickup", "microbus"]
+	for tname in towns:
+		var tw: Town = towns[tname]
+		var span2: float = Town.T_BLOCK * float(maxi(int(TownData.TOWNS[tname]["blocks"]) - 1, 1))
+		road_traffic.add_segment(tw.position + Vector3(0, 0, 8), tw.position + Vector3(0, 0, span2 + 4), 2.7, 2, 6.0, tk)
 	_build_fields()
 
 ## Field patches between the towns: varied greens and soil (v0.2 visuals).
