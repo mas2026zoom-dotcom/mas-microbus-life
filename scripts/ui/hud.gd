@@ -20,6 +20,8 @@ signal trans_pressed
 signal menu_pressed
 signal refuel_pressed
 signal line_pressed
+signal exit_bus_pressed
+signal interact_pressed
 signal layout_saved
 signal camera_drag(rel: Vector2)
 signal camera_drag_end
@@ -32,6 +34,8 @@ const GRID := [
 	["camera", "كاميرا", Color(0.8, 0.7, 1.0)],
 	["map", "خريطة", Color(0.4, 0.9, 0.9)],
 	["line", "الخط", Color(0.5, 0.85, 0.5)],
+	["exit_bus", "نزول", Color(0.95, 0.6, 0.4)],
+	["interact", "تفاعل", Color(0.7, 0.7, 0.9)],
 	["ind_l", "إشارة شمال", Color(1.0, 0.7, 0.1)],
 	["ind_r", "إشارة يمين", Color(1.0, 0.7, 0.1)],
 	["gear_dn", "غيار -", Color(0.7, 0.9, 1.0)],
@@ -200,6 +204,8 @@ func _build_buttons() -> void:
 	buttons["menu"].went_down.connect(func(): menu_pressed.emit())
 	buttons["refuel"].went_down.connect(func(): refuel_pressed.emit())
 	buttons["line"].went_down.connect(func(): line_pressed.emit())
+	buttons["exit_bus"].went_down.connect(func(): exit_bus_pressed.emit())
+	buttons["interact"].went_down.connect(func(): interact_pressed.emit())
 
 func _build_edit_banner() -> void:
 	_edit_banner = Panel.new()
@@ -436,7 +442,7 @@ func update_values(bus: Microbus, station_prompt: bool) -> void:
 	_fuel_fill.color = Color(1.0, 0.25, 0.2) if bus.fuel.is_low() else Color(0.3, 0.9, 0.4)
 	_fuel_label.text = "بنزين %d٪" % int(round(ff * 100.0))
 	var pr: Dictionary = Economy.progress(GameState.points)
-	_money_label.text = "الفلوس: %d ج" % GameState.money
+	_money_label.text = "الفلوس: %d ج  •  الطاقة: %d%%" % [GameState.money, int(GameState.energy)]
 	_stage_label.text = "المرحلة: %d" % pr["stage"]
 	_points_label.text = "النقاط: %d" % GameState.points
 	_level_label.text = "المستوى: %d  (الأجرة %d ج)" % [pr["level"], pr["fare"]]
