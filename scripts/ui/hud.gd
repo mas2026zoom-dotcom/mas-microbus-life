@@ -51,7 +51,6 @@ var buttons: Dictionary = {}          # id -> TouchButton
 var edit_mode: bool = false
 var modal_open: bool = false
 var minimap: Minimap
-var map_large: bool = false
 
 var _root: Control
 var _speed_label: Label
@@ -159,11 +158,11 @@ func _build_panels() -> void:
 	_stage_label = _label(tr, "", 19, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	_points_label = _label(tr, "", 19, Color(1.0, 0.9, 0.5), HORIZONTAL_ALIGNMENT_LEFT)
 	_level_label = _label(tr, "", 19, Color(0.7, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+	passengers_label = _label(tr, "", 19, Color(0.6, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
 	# top centre status + toast
 	var st := _panel("status")
 	_status_label = _label(st, "", 18)
 	signal_label = _label(_root, "", 20, Color(1.0, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
-	passengers_label = _label(_root, "", 20, Color(0.6, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	hail_label = _label(_root, "", 20, Color(1.0, 0.95, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
 	line_label = _label(_root, "", 19, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
 	weather_label = _label(_root, "", 18, Color(0.9, 0.9, 0.95, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
@@ -286,10 +285,10 @@ func layout() -> void:
 		if id == "steer_l" or id == "steer_r":
 			b.set_font_px(20)
 	# top-left stack
-	var mm: float = 300.0 if map_large else 172.0
+	var mm: float = 172.0
 	minimap.position = Vector2(14, 14)
 	minimap.size = Vector2(mm, mm)
-	minimap.range_m = 900.0 if map_large else 280.0
+	minimap.range_m = 280.0
 	var y0: float = 14.0 + mm + 8.0
 	_place("speed", Vector2(14, y0), Vector2(172, 80))
 	_place("fuel", Vector2(14, y0 + 88.0), Vector2(172, 38))
@@ -314,10 +313,10 @@ func layout() -> void:
 	_fuel_fill.size = fbg.size
 	_fuel_label.position = Vector2(0, 14)
 	_fuel_label.size = Vector2(172, 24)
-	# top-right stack
+	# top-right stack: money, stage, points, level, passengers (v0.2)
 	var w: float = 250.0
-	_place("stats", Vector2(vp.x - w - 14.0, 14), Vector2(w, 142))
-	var rows := [_money_label, _stage_label, _points_label, _level_label]
+	_place("stats", Vector2(vp.x - w - 14.0, 14), Vector2(w, 176))
+	var rows := [_money_label, _stage_label, _points_label, _level_label, passengers_label]
 	for i in range(rows.size()):
 		var lb: Label = rows[i]
 		lb.position = Vector2(12, 4 + 34 * i)
@@ -327,16 +326,14 @@ func layout() -> void:
 	_status_label.size = Vector2(380, 38)
 	signal_label.position = Vector2(vp.x * 0.5 - 190.0, 54)
 	signal_label.size = Vector2(380, 30)
-	passengers_label.position = Vector2(vp.x * 0.5 - 190.0, 126)
-	passengers_label.size = Vector2(380, 28)
-	hail_label.position = Vector2(vp.x * 0.5 - 190.0, 156)
-	hail_label.size = Vector2(380, 28)
-	line_label.position = Vector2(vp.x * 0.5 - 190.0, 184)
-	line_label.size = Vector2(380, 26)
-	weather_label.position = Vector2(vp.x * 0.5 - 190.0, 210)
-	weather_label.size = Vector2(380, 24)
-	_toast_label.position = Vector2(vp.x * 0.5 - 330.0, 88)
+	_toast_label.position = Vector2(vp.x * 0.5 - 330.0, 86)
 	_toast_label.size = Vector2(660, 40)
+	hail_label.position = Vector2(vp.x * 0.5 - 190.0, 130)
+	hail_label.size = Vector2(380, 28)
+	line_label.position = Vector2(vp.x * 0.5 - 190.0, 160)
+	line_label.size = Vector2(380, 26)
+	weather_label.position = Vector2(vp.x * 0.5 - 190.0, 188)
+	weather_label.size = Vector2(380, 24)
 	_edit_banner.position = Vector2(vp.x * 0.5 - 340.0, 60)
 	_edit_banner.size = Vector2(680, 112)
 
@@ -470,7 +467,6 @@ func update_values(bus: Microbus, station_prompt: bool) -> void:
 	buttons["door"].lit = bus.door_open
 	buttons["ind_l"].lit = bus.indicator == -1
 	buttons["ind_r"].lit = bus.indicator == 1
-	buttons["map"].lit = map_large
 	buttons["trans"].caption = "أوتو" if bus.gearbox.automatic else "منوال"
 	buttons["gear_up"].enabled = not bus.gearbox.automatic
 	buttons["gear_dn"].enabled = not bus.gearbox.automatic
