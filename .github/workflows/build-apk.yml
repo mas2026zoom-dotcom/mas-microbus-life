@@ -61,11 +61,21 @@ jobs:
           $SM --sdk_root=/usr/lib/android-sdk "platforms;android-34" "build-tools;34.0.0"
 
       - name: Fetch Cairo font (OFL, see fonts/OFL.txt)
+        uses: actions/checkout@v4
+        with:
+          repository: google/fonts
+          path: gf
+          sparse-checkout: ofl/cairo
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+
+      - name: Copy Cairo font into project, then remove the font repo
         run: |
-          # Single font file only. Checking out google/fonts inside the project
-          # folder makes Godot import and pack every static Cairo instance into
-          # the APK (font bloat).
-          curl -sL -o fonts/Cairo.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf"
+          # Only the variable font goes into the project. The whole google/fonts
+          # checkout must be deleted BEFORE --import, or Godot imports and packs
+          # every static Cairo instance into the APK (font bloat).
+          cp "gf/ofl/cairo/Cairo[slnt,wght].ttf" fonts/Cairo.ttf
+          rm -rf gf
           ls -l fonts/Cairo.ttf
 
       - name: Import project
