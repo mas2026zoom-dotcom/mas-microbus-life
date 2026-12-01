@@ -42,6 +42,12 @@ func _physics_process(_dt: float) -> void:
 	if sim == "redlight":
 		_sim_redlight()
 		return
+	if sim == "peds":
+		var pm: PedestrianManager = main.pedestrians
+		for i in range(mini(6, pm._peds.size())):
+			print("PED ", i, " ", pm._peds[i]["node"].position)
+		sim = ""
+		return
 	if tp != "":
 		var parts := tp.split(",")
 		main.bus.global_position = Vector3(float(parts[0]), 1.2, float(parts[1]))
