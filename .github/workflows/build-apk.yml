@@ -110,9 +110,11 @@ jobs:
           name: MAS Microbus Life APK (latest approved build)
           files: build/mas-microbus-life.apk
       - name: Export AAB for Play Console (Gradle build)
+        timeout-minutes: 40
         run: |
-          godot --headless --install-android-build-template
-          godot --headless --export-release "Android AAB" build/mas-microbus-life.aab
+          # --install-android-build-template must share ONE godot call with the
+          # export; on its own the editor stays open and the step hangs.
+          godot --headless --install-android-build-template --export-release "Android AAB" build/mas-microbus-life.aab
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
