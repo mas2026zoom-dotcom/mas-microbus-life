@@ -45,6 +45,10 @@ func _ready() -> void:
 	_rng.seed = 2026
 	for k in CITY_STOPS:
 		stops[k] = CITY_STOPS[k]
+	# named bus-stop signs at every city stop (except the station itself)
+	for k in CITY_STOPS:
+		if k != "الموقف":
+			_build_stop_sign(k, CITY_STOPS[k])
 	# waiting groups at the station shelter
 	for i in range(STATION_GROUPS):
 		var pos := Vector3(38.0 + float(i) * 4.5, 0, 30.0)
@@ -242,7 +246,6 @@ func _update_walkers(dt: float) -> void:
 		if w["mode"] == "board":
 			w["node"].queue_free()
 			riding.append({"dest": w["dest"], "warned": false})
-			GameState.add_points(2, "تحميل راكب")
 		else:
 			# alighted passenger reached the sidewalk: fade out
 			w["node"].queue_free()
@@ -278,9 +281,9 @@ func _update_alighting(stopped: bool) -> void:
 		var side: Vector3 = bus.global_transform.basis.x
 		_walkers.append({"node": f, "mode": "alight", "target": _door_pos() + side * 4.0, "phase": 0.0})
 	GameState.add_money(total, "أجرة")
-	GameState.add_points(5 * getting_off.size(), "توصيل ركاب")
+	GameState.add_points(2 * getting_off.size(), "توصيل ركاب")
 	GameState.total_fares += total
-	GameState.message.emit("+%d ج أجرة (%d راكب - %s)" % [total, getting_off.size(), getting_off[0]["dest"]], "good")
+	GameState.message.emit("+%d ج أجرة و +%d نقاط (%d راكب - %s)" % [total, 2 * getting_off.size(), getting_off.size(), getting_off[0]["dest"]], "good")
 
 func _evaluate_stop_place() -> void:
 	if _stop_eval_done:
@@ -293,9 +296,10 @@ func _evaluate_stop_place() -> void:
 	# dangerous: stopped at a signalised intersection
 	for tl in city.traffic_lights:
 		if bp.distance_to(tl.global_position) < 16.0:
-			GameState.add_money(-FINE_DANGER_STOP, "توقف خطر")
+			GameState.add_money(-FINE_DANGER_STOP)
+			GameState.add_points(-2)
 			GameState.total_fines += FINE_DANGER_STOP
-			GameState.message.emit("توقفت في مكان خطر عند إشارة! خصم %d ج" % FINE_DANGER_STOP, "bad")
+			GameState.message.emit("توقفت في مكان خطر عند إشارة! خصم %d ج و 2 نقاط" % FINE_DANGER_STOP, "bad")
 			return
 	# blocking traffic: stopped mid-road, far from the curb
 	var dx: float = _street_dist(bp.x)
@@ -304,9 +308,24 @@ func _evaluate_stop_place() -> void:
 	var on_road: bool = nearest < City.ROAD_WIDTH * 0.5
 	var near_curb: bool = nearest > City.ROAD_WIDTH * 0.5 - 4.5 and nearest < City.ROAD_WIDTH * 0.5 + 4.5
 	if on_road and not near_curb:
-		GameState.add_money(-FINE_BLOCK_TRAFFIC, "تعطيل المرور")
+		GameState.add_money(-FINE_BLOCK_TRAFFIC)
+		GameState.add_points(-2)
 		GameState.total_fines += FINE_BLOCK_TRAFFIC
-		GameState.message.emit("قفت في نص الشارع وعطلت المرور! خصم %d ج" % FINE_BLOCK_TRAFFIC, "bad")
+		GameState.message.emit("قفت في نص الشارع وعطلت المرور! خصم %d ج و 2 نقاط" % FINE_BLOCK_TRAFFIC, "bad")
+
+## Small bus-stop totem: pole, board and the stop's name (v0.2).
+func _build_stop_sign(stop_name: String, p: Vector3) -> void:
+	var pole := MicrobusBuilder.mat(Color(0.55, 0.55, 0.58), 0.8)
+	MicrobusBuilder.box(self, "pole", Vector3(0.12, 2.6, 0.12), p + Vector3(0, 1.3, 0), pole, false)
+	MicrobusBuilder.box(self, "board", Vector3(2.6, 1.0, 0.1), p + Vector3(0, 2.7, 0), MicrobusBuilder.mat(Color(0.1, 0.35, 0.65), 0.6), false)
+	var lb := Label3D.new()
+	lb.text = stop_name
+	lb.font_size = 110
+	lb.pixel_size = 0.011
+	lb.modulate = Color(1, 1, 1)
+	lb.position = p + Vector3(0, 2.7, 0.07)
+	lb.font = load("res://fonts/Cairo.ttf")
+	add_child(lb)
 
 func _street_dist(v: float) -> float:
 	# distance to the nearest street centreline (streets at multiples of BLOCK)
