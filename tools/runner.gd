@@ -11,6 +11,8 @@ var _drive_t := 0.0
 var _drive_thr := 0.0
 var _drive_steer := 0.0
 var main: Node
+var sim := ""
+var _sim_done := false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -19,6 +21,8 @@ func _ready() -> void:
 			tp = a.substr(3)
 		elif a.begins_with("drive="):
 			drive = a.substr(6)
+		elif a.begins_with("sim="):
+			sim = a.substr(4)
 		elif a == "engine":
 			start_engine = true
 		elif a.is_valid_int():
@@ -29,8 +33,14 @@ func _ready() -> void:
 	main = packed.instantiate()
 	add_child(main)
 
+var _pframes := 0
+
 func _physics_process(_dt: float) -> void:
 	if main == null:
+		return
+	_pframes += 1
+	if sim == "redlight":
+		_sim_redlight()
 		return
 	if tp != "":
 		var parts := tp.split(",")
@@ -51,8 +61,8 @@ func _physics_process(_dt: float) -> void:
 		start_engine = false
 	if _drive_t > 0.0:
 		_drive_t -= 1.0 / 60.0
-		main.bus.input_throttle = _drive_thr
-		main.bus.input_steer = _drive_steer
+		main.hud.buttons["gas"].is_down = _drive_thr > 0.5
+		main.hud.buttons["brake"].is_down = _drive_thr < -0.5
 
 func _process(_dt: float) -> void:
 	frames += 1
@@ -60,4 +70,30 @@ func _process(_dt: float) -> void:
 		var img := get_tree().root.get_texture().get_image()
 		img.save_png(out_path)
 		print("SHOT saved ", out_path, " ", img.get_width(), "x", img.get_height())
+		get_tree().quit()
+
+## Red-light violation sim: force light 0 NS red, drive through, expect one fine.
+func _sim_redlight() -> void:
+	if _pframes == 1:
+		var tl: TrafficLight = main.world.traffic_lights[0]
+		tl.offset = 26.0   # NS red now (red starts at 25 in the 35 s cycle)
+		main.bus.global_position = Vector3(93.2, 1.0, 60.0)
+		main.bus.rotation = Vector3(0, PI, 0)   # facing +Z toward node (1,1)
+		main.bus.engine_on = true
+		print("SIM start money=", GameState.money, " points=", GameState.points)
+	if _pframes < 60 * 11:
+		main.hud.buttons["gas"].is_down = true
+	if _pframes == 60 * 12 and not _sim_done:   # ~12 s of driving
+		_sim_done = true
+		main.hud.buttons["gas"].is_down = false
+		var dm: int = GameState.money - 500
+		var dp: int = GameState.points - 0
+		print("SIM end money=", GameState.money, " points=", GameState.points, " delta=", dm, ",", dp)
+		print("SIM bus z=", main.bus.global_position.z, " speed=", main.bus.speed_kmh)
+		if dm == -50 and dp == 0:
+			print("SIM redlight PASS (one 50 EGP fine; points clamp at 0 by design)")
+		elif dm == 0 and dp == 0:
+			print("SIM redlight FAIL (no fine)")
+		else:
+			print("SIM redlight CHECK (delta ", dm, ",", dp, ")")
 		get_tree().quit()
