@@ -211,6 +211,7 @@ func buy_product(p: Dictionary) -> bool:
 		return false
 	GameState.add_money(-int(p["price"]), p["name"])
 	GameState.inventory[p["id"]] = int(GameState.inventory.get(p["id"], 0)) + 1
+	GameState.missions["bought_food"] = true
 	return true
 
 func use_product(pid: String) -> bool:
