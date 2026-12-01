@@ -34,7 +34,7 @@ const GRID := [
 	["ind_r", "إشارة يمين", Color(1.0, 0.7, 0.1)],
 	["gear_dn", "غيار -", Color(0.7, 0.9, 1.0)],
 	["gear_up", "غيار +", Color(0.7, 0.9, 1.0)],
-	["trans", "هيدروماتيك", Color(0.7, 0.9, 1.0)],
+	["trans", "أوتو", Color(0.7, 0.9, 1.0)],
 	["menu", "إعدادات", Color(0.9, 0.9, 0.9)],
 ]
 
@@ -422,7 +422,7 @@ func update_values(bus: Microbus, station_prompt: bool) -> void:
 	_points_label.text = "النقاط: %d" % GameState.points
 	_level_label.text = "المستوى: %d  (الأجرة %d ج)" % [pr["level"], pr["fare"]]
 	var eng: String = "المحرك: شغال" if bus.engine_on else "المحرك: مطفي"
-	var tr: String = "هيدروماتيك" if bus.gearbox.automatic else "منوال"
+	var tr: String = "أوتوماتيك" if bus.gearbox.automatic else "منوال"
 	_status_label.text = eng + "  |  " + tr
 	_status_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6) if bus.engine_on else Color(1.0, 0.6, 0.5))
 	buttons["engine"].caption = "إيقاف" if bus.engine_on else "تشغيل"
@@ -432,7 +432,7 @@ func update_values(bus: Microbus, station_prompt: bool) -> void:
 	buttons["ind_l"].lit = bus.indicator == -1
 	buttons["ind_r"].lit = bus.indicator == 1
 	buttons["map"].lit = map_large
-	buttons["trans"].caption = "هيدروماتيك" if bus.gearbox.automatic else "منوال"
+	buttons["trans"].caption = "أوتو" if bus.gearbox.automatic else "منوال"
 	buttons["gear_up"].enabled = not bus.gearbox.automatic
 	buttons["gear_dn"].enabled = not bus.gearbox.automatic
 	if not edit_mode:
