@@ -89,4 +89,4 @@ func engine_rpm(kmh: float, throttle: float, current: float, dt: float) -> float
 	if kmh < 4.0:
 		target = IDLE_RPM + throttle * 2600.0
 	target = clampf(target, IDLE_RPM, REDLINE_RPM)
-    return lerpf(current, target, clampf(dt * 6.0, 0.0, 1.0))
+	return lerpf(current, target, clampf(dt * 6.0, 0.0, 1.0))
