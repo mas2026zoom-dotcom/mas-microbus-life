@@ -64,8 +64,17 @@ func _place(e: Dictionary) -> void:
 	v.position = p
 	v.rotation.y = atan2(-lane.dir.x, -lane.dir.z)
 
+## Phase 8: quality scaling - extra vehicles sleep (hidden + skipped).
+func set_max_active(n: int) -> void:
+	for i in range(vehicles.size()):
+		var on: bool = i < n
+		vehicles[i]["active"] = on
+		(vehicles[i]["v"] as NpcVehicle).visible = on
+
 func _physics_process(dt: float) -> void:
 	for e in vehicles:
+		if not e.get("active", true):
+			continue
 		var v: NpcVehicle = e["v"]
 		var lane: Lane = e["lane"]
 		var want: float = v.cruise_ms
@@ -81,7 +90,7 @@ func _physics_process(dt: float) -> void:
 					want = 0.0 if dist_to_line < 3.0 else minf(want, dist_to_line * 0.5)
 		# keep distance to the vehicle ahead in the same lane
 		for o in vehicles:
-			if o == e:
+			if o == e or not o.get("active", true):
 				continue
 			var ov: NpcVehicle = o["v"]
 			var rel2: Vector3 = ov.position - v.position
