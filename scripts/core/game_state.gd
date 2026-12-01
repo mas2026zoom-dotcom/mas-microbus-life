@@ -25,6 +25,7 @@ var total_fares: int = 0
 var total_fines: int = 0
 var fuel_spent: int = 0
 var energy: float = 100.0
+var time_of_day: float = 10.0    # game clock hours 0-24 (weather phase)
 var settings: Dictionary = {}
 
 func _init() -> void:
@@ -64,6 +65,7 @@ func to_dict() -> Dictionary:
 		"total_distance_m": total_distance_m, "settings": settings, "energy": energy,
 		"passengers_delivered": passengers_delivered, "total_fares": total_fares,
 		"total_fines": total_fines, "fuel_spent": fuel_spent,
+		"time_of_day": time_of_day,
 	}
 
 ## Missing keys keep their defaults, so saves from older versions keep working.
@@ -87,6 +89,7 @@ func from_dict(d: Dictionary) -> void:
 	total_fines = int(d.get("total_fines", total_fines))
 	fuel_spent = int(d.get("fuel_spent", fuel_spent))
 	energy = clampf(float(d.get("energy", energy)), 0.0, 100.0)
+	time_of_day = fmod(float(d.get("time_of_day", time_of_day)), 24.0)
 	var s: Dictionary = d.get("settings", {})
 	var base: Dictionary = default_settings()
 	for k in base.keys():
