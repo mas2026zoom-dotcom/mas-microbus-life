@@ -52,6 +52,9 @@ jobs:
           export/android/debug_keystore = "$(pwd)/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
+          export/android/release_keystore = "$(pwd)/debug.keystore"
+          export/android/release_keystore_user = "androiddebugkey"
+          export/android/release_keystore_pass = "android"
           EOT
 
       - name: Install Android SDK 34
@@ -106,3 +109,13 @@ jobs:
           tag_name: apk-latest
           name: MAS Microbus Life APK (latest approved build)
           files: build/mas-microbus-life.apk
+      - name: Export AAB for Play Console (Gradle build)
+        run: |
+          godot --headless --install-android-build-template
+          godot --headless --export-release "Android AAB" build/mas-microbus-life.aab
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mas-microbus-life-aab
+          path: build/mas-microbus-life.aab
