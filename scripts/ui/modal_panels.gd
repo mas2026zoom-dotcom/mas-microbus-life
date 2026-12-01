@@ -1,0 +1,194 @@
+class_name ModalPanels
+extends RefCounted
+## Settings and fuel-station dialogs. Built in code, standard Controls.
+
+static func _base(title: String, size: Vector2) -> Dictionary:
+	var vp: Vector2 = Engine.get_main_loop().root.get_visible_rect().size
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.1, 0.14, 0.96)
+	sb.set_corner_radius_all(18)
+	sb.set_border_width_all(2)
+	sb.border_color = Color(1, 1, 1, 0.3)
+	sb.set_content_margin_all(14)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size = size
+	panel.size = size
+	panel.position = (vp - size) * 0.5
+	shade.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	var t := Label.new()
+	t.text = title
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", 30)
+	t.add_theme_color_override("font_color", Color(1, 0.9, 0.4))
+	box.add_child(t)
+	return {"shade": shade, "panel": panel, "box": box}
+
+static func _btn(text: String, px: int = 22, minw: float = 0.0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", px)
+	b.custom_minimum_size = Vector2(minw, 52)
+	return b
+
+static func _row(box: Control, caption: String) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	var l := Label.new()
+	l.text = caption
+	l.custom_minimum_size = Vector2(230, 48)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 22)
+	h.add_child(l)
+	box.add_child(h)
+	return h
+
+static func _slider(row: HBoxContainer, lo: float, hi: float, val: float, step: float, cb: Callable) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = val
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.custom_minimum_size = Vector2(260, 48)
+	s.value_changed.connect(cb)
+	row.add_child(s)
+	return s
+
+## on_close is called when the dialog closes. Returns the root control to add with Hud.add_modal.
+static func settings(hud: Hud, on_apply: Callable, on_close: Callable, on_edit: Callable, on_reset_progress: Callable) -> Control:
+	var d: Dictionary = _base("الإعدادات", Vector2(760, 640))
+	var box: VBoxContainer = d["box"]
+	var cfg: Dictionary = GameState.settings
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 8)
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(inner)
+
+	var r1 := _row(inner, "حجم الأزرار")
+	_slider(r1, 0.7, 1.25, float(cfg["button_scale"]), 0.05, func(v): cfg["button_scale"] = v; on_apply.call())
+	var r2 := _row(inner, "مكان الأزرار")
+	var edit := _btn("تعديل", 22, 150)
+	edit.pressed.connect(func(): on_edit.call())
+	r2.add_child(edit)
+	var rst := _btn("إعادة ضبط", 22, 150)
+	rst.pressed.connect(func(): hud.reset_layout())
+	r2.add_child(rst)
+	var r3 := _row(inner, "حساسية الكاميرا")
+	_slider(r3, 0.4, 2.5, float(cfg["camera_sensitivity"]), 0.1, func(v): cfg["camera_sensitivity"] = v; on_apply.call())
+	var r4 := _row(inner, "مستوى الصوت")
+	_slider(r4, 0.0, 1.0, float(cfg["master_volume"]), 0.05, func(v): cfg["master_volume"] = v; on_apply.call())
+	var r5 := _row(inner, "الرسومات")
+	var gfx_names := ["منخفضة", "متوسطة", "عالية"]
+	var gfx_buttons: Array = []
+	for i in range(3):
+		var b := _btn(gfx_names[i], 20, 110)
+		b.toggle_mode = true
+		b.button_pressed = int(cfg["graphics_quality"]) == i
+		var idx: int = i
+		b.pressed.connect(func():
+			cfg["graphics_quality"] = idx
+			for j in range(gfx_buttons.size()):
+				gfx_buttons[j].button_pressed = j == idx
+			on_apply.call())
+		gfx_buttons.append(b)
+		r5.add_child(b)
+	var r6 := _row(inner, "الإطارات في الثانية")
+	var fps_buttons: Array = []
+	for fps in [30, 60]:
+		var fb := _btn(str(fps), 20, 110)
+		fb.toggle_mode = true
+		fb.button_pressed = int(cfg["fps_cap"]) == fps
+		var val: int = fps
+		fb.pressed.connect(func():
+			cfg["fps_cap"] = val
+			for j in range(fps_buttons.size()):
+				fps_buttons[j].button_pressed = (30 if j == 0 else 60) == val
+			on_apply.call())
+		fps_buttons.append(fb)
+		r6.add_child(fb)
+	var r7 := _row(inner, "سعر لتر البنزين (ج)")
+	var price := Label.new()
+	price.add_theme_font_size_override("font_size", 24)
+	price.custom_minimum_size = Vector2(90, 48)
+	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	price.text = "%.0f" % float(cfg["fuel_price"])
+	var minus := _btn("-", 26, 70)
+	minus.pressed.connect(func():
+		cfg["fuel_price"] = maxf(float(cfg["fuel_price"]) - 1.0, 5.0)
+		price.text = "%.0f" % float(cfg["fuel_price"]))
+	var plus := _btn("+", 26, 70)
+	plus.pressed.connect(func():
+		cfg["fuel_price"] = minf(float(cfg["fuel_price"]) + 1.0, 100.0)
+		price.text = "%.0f" % float(cfg["fuel_price"]))
+	r7.add_child(minus)
+	r7.add_child(price)
+	r7.add_child(plus)
+	var r8 := _row(inner, "حفظ اللعبة")
+	var sv := _btn("احفظ دلوقتي", 22, 200)
+	sv.pressed.connect(func():
+		SaveSystem.save_game()
+		GameState.message.emit("اللعبة اتحفظت", "good"))
+	r8.add_child(sv)
+	var r9 := _row(inner, "مسح التقدم")
+	var wipe := _btn("ابدأ من الأول", 22, 200)
+	var armed := [false]
+	wipe.pressed.connect(func():
+		if not armed[0]:
+			armed[0] = true
+			wipe.text = "اضغط تاني للتأكيد"
+		else:
+			on_reset_progress.call())
+	r9.add_child(wipe)
+	var close := _btn("إغلاق", 26)
+	close.pressed.connect(func(): on_close.call())
+	box.add_child(close)
+	return d["shade"]
+
+## Fuel station dialog. on_close is called when done.
+static func station(bus: Microbus, on_close: Callable) -> Control:
+	var d: Dictionary = _base("محطة بنزين", Vector2(620, 470))
+	var box: VBoxContainer = d["box"]
+	var info := Label.new()
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 22)
+	box.add_child(info)
+	var receipt := Label.new()
+	receipt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	receipt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	receipt.custom_minimum_size = Vector2(560, 100)
+	receipt.add_theme_font_size_override("font_size", 21)
+	receipt.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7))
+	var refresh := func():
+		info.text = "سعر اللتر: %.0f ج   |   البنزين: %.1f / %.0f لتر   |   فلوسك: %d ج" % [Economy.fuel_price(), GameState.fuel, GameState.FUEL_CAPACITY, GameState.money]
+	refresh.call()
+	var fill := func(litres: float):
+		var rc: Dictionary = bus.fuel.refuel(litres)
+		if rc["ok"]:
+			receipt.text = "فاتورة\n%.1f لتر × %.0f ج = %d ج\nالباقي معاك: %d ج" % [rc["litres"], rc["price"], rc["total"], GameState.money]
+			receipt.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7))
+		else:
+			receipt.text = rc["reason"]
+			receipt.add_theme_color_override("font_color", Color(1.0, 0.6, 0.5))
+		refresh.call()
+	for opt in [["10 لتر", 10.0], ["20 لتر", 20.0], ["ملا الخزان", 100.0]]:
+		var b := _btn(opt[0], 24)
+		var amount: float = opt[1]
+		b.pressed.connect(func(): fill.call(amount))
+		box.add_child(b)
+	box.add_child(receipt)
+	var close := _btn("خروج", 26)
+	close.pressed.connect(func(): on_close.call())
+	box.add_child(close)
+	return d["shade"]
