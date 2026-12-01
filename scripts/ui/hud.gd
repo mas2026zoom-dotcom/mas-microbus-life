@@ -19,6 +19,7 @@ signal gear_down_pressed
 signal trans_pressed
 signal menu_pressed
 signal refuel_pressed
+signal line_pressed
 signal layout_saved
 signal camera_drag(rel: Vector2)
 signal camera_drag_end
@@ -30,6 +31,7 @@ const GRID := [
 	["door", "الباب", Color(0.6, 0.8, 1.0)],
 	["camera", "كاميرا", Color(0.8, 0.7, 1.0)],
 	["map", "خريطة", Color(0.4, 0.9, 0.9)],
+	["line", "الخط", Color(0.5, 0.85, 0.5)],
 	["ind_l", "إشارة شمال", Color(1.0, 0.7, 0.1)],
 	["ind_r", "إشارة يمين", Color(1.0, 0.7, 0.1)],
 	["gear_dn", "غيار -", Color(0.7, 0.9, 1.0)],
@@ -59,6 +61,7 @@ var _status_label: Label
 var signal_label: Label    # traffic-light approach info, written by main
 var passengers_label: Label  # riding count, written by main
 var hail_label: Label        # nearest roadside hailer, written by main
+var line_label: Label        # active route line + remaining distance
 var _toast_label: Label
 var _toast_tween: Tween
 var _panels: Dictionary = {}
@@ -154,6 +157,7 @@ func _build_panels() -> void:
 	signal_label = _label(_root, "", 20, Color(1.0, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
 	passengers_label = _label(_root, "", 20, Color(0.6, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	hail_label = _label(_root, "", 20, Color(1.0, 0.95, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
+	line_label = _label(_root, "", 19, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
 	_toast_label = _label(_root, "", 24, Color.WHITE)
 	_toast_label.modulate.a = 0.0
 
@@ -195,6 +199,7 @@ func _build_buttons() -> void:
 	buttons["trans"].went_down.connect(func(): trans_pressed.emit())
 	buttons["menu"].went_down.connect(func(): menu_pressed.emit())
 	buttons["refuel"].went_down.connect(func(): refuel_pressed.emit())
+	buttons["line"].went_down.connect(func(): line_pressed.emit())
 
 func _build_edit_banner() -> void:
 	_edit_banner = Panel.new()
@@ -246,7 +251,7 @@ func default_rect(id: String) -> Rect2:
 			var row: int = i / 6
 			var total_w: float = 6.0 * cw + 5.0 * 8.0
 			var x: float = vp.x * 0.5 - total_w * 0.5 + float(col) * (cw + 8.0)
-			var y: float = vp.y - m - 2.0 * ch - 8.0 + float(row) * (ch + 8.0)
+			var y: float = vp.y - m - 3.0 * ch - 16.0 + float(row) * (ch + 8.0)
 			return Rect2(Vector2(x, y), Vector2(cw, ch))
 	return Rect2()
 
@@ -309,6 +314,8 @@ func layout() -> void:
 	passengers_label.size = Vector2(380, 28)
 	hail_label.position = Vector2(vp.x * 0.5 - 190.0, 156)
 	hail_label.size = Vector2(380, 28)
+	line_label.position = Vector2(vp.x * 0.5 - 190.0, 184)
+	line_label.size = Vector2(380, 26)
 	_toast_label.position = Vector2(vp.x * 0.5 - 330.0, 88)
 	_toast_label.size = Vector2(660, 40)
 	_edit_banner.position = Vector2(vp.x * 0.5 - 340.0, 60)
