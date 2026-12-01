@@ -57,6 +57,8 @@ var _points_label: Label
 var _level_label: Label
 var _status_label: Label
 var signal_label: Label    # traffic-light approach info, written by main
+var passengers_label: Label  # riding count, written by main
+var hail_label: Label        # nearest roadside hailer, written by main
 var _toast_label: Label
 var _toast_tween: Tween
 var _panels: Dictionary = {}
@@ -150,6 +152,8 @@ func _build_panels() -> void:
 	var st := _panel("status")
 	_status_label = _label(st, "", 18)
 	signal_label = _label(_root, "", 20, Color(1.0, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
+	passengers_label = _label(_root, "", 20, Color(0.6, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	hail_label = _label(_root, "", 20, Color(1.0, 0.95, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
 	_toast_label = _label(_root, "", 24, Color.WHITE)
 	_toast_label.modulate.a = 0.0
 
@@ -301,6 +305,10 @@ func layout() -> void:
 	_status_label.size = Vector2(380, 38)
 	signal_label.position = Vector2(vp.x * 0.5 - 190.0, 54)
 	signal_label.size = Vector2(380, 30)
+	passengers_label.position = Vector2(vp.x * 0.5 - 190.0, 126)
+	passengers_label.size = Vector2(380, 28)
+	hail_label.position = Vector2(vp.x * 0.5 - 190.0, 156)
+	hail_label.size = Vector2(380, 28)
 	_toast_label.position = Vector2(vp.x * 0.5 - 330.0, 88)
 	_toast_label.size = Vector2(660, 40)
 	_edit_banner.position = Vector2(vp.x * 0.5 - 340.0, 60)
