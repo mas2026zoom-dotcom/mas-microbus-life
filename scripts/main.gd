@@ -1,12 +1,13 @@
 extends Node
 ## Wires the game together: world, bus, camera, audio, HUD, save, rules.
 
-const WORLD_LIMIT := 1300.0
+const WORLD_LIMIT := 700.0
+const SIGNAL_WARN_DIST := 200.0
 const SAFE_METRES_PER_REWARD := 200.0
 const SAFE_REWARD_POINTS := 1
 const SAFE_REWARD_MONEY := 5
 
-var world: TestTrack
+var world: City
 var bus: Microbus
 var rig: CameraRig
 var audio: Node
@@ -17,10 +18,12 @@ var _safe_acc: float = 0.0
 var _rewards_given: int = 0
 var _since_crash: float = 99.0
 var _in_station: bool = false
+var _signal_prev: Dictionary = {}     # stop-line key -> previous signed distance
+var _signal_fined: Dictionary = {}    # stop-line key -> true while inside intersection
 
 func _ready() -> void:
 	SaveSystem.load_game()
-	world = TestTrack.new()
+	world = City.new()
 	add_child(world)
 	bus = Microbus.new()
 	bus.name = "Microbus"
@@ -194,16 +197,61 @@ func _physics_process(dt: float) -> void:
 			GameState.stats_changed.emit()
 			if _rewards_given % 5 == 0:
 				hud.toast("قيادة آمنة: +%d نقاط و +%d ج" % [SAFE_REWARD_POINTS * 5, SAFE_REWARD_MONEY * 5], "good")
+	_process_signals()
 	# out of bounds / fell through: put the bus back on the road
 	var p: Vector3 = bus.global_position
-	if Vector2(p.x, p.z).length() > WORLD_LIMIT or p.y < -8.0:
+	var city_c := Vector2(180.0, 180.0)
+	if Vector2(p.x, p.z).distance_to(city_c) > WORLD_LIMIT or p.y < -8.0:
 		bus.linear_velocity = Vector3.ZERO
 		bus.angular_velocity = Vector3.ZERO
 		bus.global_transform = world.spawn_transform
 		hud.toast("رجعناك للطريق", "warn")
 
+# ------------------------------------------------------------ traffic lights
+func _process_signals() -> void:
+	var fwd: Vector3 = -bus.global_transform.basis.z
+	var best_d := SIGNAL_WARN_DIST
+	var best_txt := ""
+	for li in range(world.traffic_lights.size()):
+		var tl: TrafficLight = world.traffic_lights[li]
+		for si in range(4):
+			var line: Dictionary = tl.stop_lines()[si]
+			var dir: Vector3 = line["dir"]
+			if fwd.dot(dir) < 0.6:
+				continue   # not our approach direction
+			var rel: Vector3 = bus.global_position - line["pos"]
+			var d: float = rel.dot(dir)          # >0 means we passed the line
+			var lat: float = (rel - dir * d).length()
+			if lat > 6.0:
+				continue   # not on this approach lane
+			var key := "%d:%d" % [li, si]
+			var prev: float = _signal_prev.get(key, 999.0)
+			_signal_prev[key] = d
+			if d < -SIGNAL_WARN_DIST or d > 40.0:
+				_signal_fined.erase(key)
+				continue
+			var state: String = tl.state_for(line["axis"])
+			# violation: crossed the stop line forward while red
+			if prev <= 0.0 and d > 0.0 and state == "red" and not _signal_fined.has(key) and bus.speed_kmh > 5.0:
+				_signal_fined[key] = true
+				GameState.add_money(-Economy.FINE_RED_LIGHT_MONEY, "مخالفة إشارة")
+				GameState.add_points(-Economy.FINE_RED_LIGHT_POINTS, "مخالفة إشارة")
+				hud.toast("تجاوزت إشارة حمراء! خصم %d ج و %d نقاط" % [Economy.FINE_RED_LIGHT_MONEY, Economy.FINE_RED_LIGHT_POINTS], "bad")
+			# approach warning (nearest red/yellow light ahead wins)
+			var ahead := -d
+			if ahead > 0.0 and ahead < best_d and state != "green":
+				best_d = ahead
+				if state == "red":
+					best_txt = "الإشارة حمراء %d - متبقي %d م" % [int(ceil(tl.red_countdown(line["axis"]))), int(ahead)]
+				else:
+					best_txt = "الإشارة صفراء - متبقي %d م" % int(ahead)
+			elif ahead > 0.0 and ahead < best_d:
+				best_d = ahead
+				best_txt = "متبقي %d م على الإشارة" % int(ahead)
+	hud.signal_label.text = best_txt
+
 func _process(_dt: float) -> void:
-	var near_station: bool = world.station_area.overlaps_body(bus) and bus.speed_kmh < 3.0
+	var near_station: bool = world.in_fuel_area(bus) and bus.speed_kmh < 3.0
 	hud.update_values(bus, near_station and not hud.modal_open)
 	var f: Vector3 = -bus.global_transform.basis.z
 	hud.minimap.set_state(bus.global_position, atan2(-f.x, -f.z))
