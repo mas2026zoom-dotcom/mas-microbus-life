@@ -22,6 +22,8 @@ signal refuel_pressed
 signal line_pressed
 signal exit_bus_pressed
 signal interact_pressed
+signal missions_pressed
+signal workshop_pressed
 signal layout_saved
 signal camera_drag(rel: Vector2)
 signal camera_drag_end
@@ -36,6 +38,7 @@ const GRID := [
 	["line", "الخط", Color(0.5, 0.85, 0.5)],
 	["exit_bus", "نزول", Color(0.95, 0.6, 0.4)],
 	["interact", "تفاعل", Color(0.7, 0.7, 0.9)],
+	["missions", "مهام", Color(0.9, 0.8, 0.4)],
 	["ind_l", "إشارة شمال", Color(1.0, 0.7, 0.1)],
 	["ind_r", "إشارة يمين", Color(1.0, 0.7, 0.1)],
 	["gear_dn", "غيار -", Color(0.7, 0.9, 1.0)],
@@ -66,6 +69,7 @@ var signal_label: Label    # traffic-light approach info, written by main
 var passengers_label: Label  # riding count, written by main
 var hail_label: Label        # nearest roadside hailer, written by main
 var line_label: Label        # active route line + remaining distance
+var weather_label: Label     # clock + weather (phase 7)
 var _toast_label: Label
 var _toast_tween: Tween
 var _panels: Dictionary = {}
@@ -162,6 +166,7 @@ func _build_panels() -> void:
 	passengers_label = _label(_root, "", 20, Color(0.6, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	hail_label = _label(_root, "", 20, Color(1.0, 0.95, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
 	line_label = _label(_root, "", 19, Color(0.7, 1.0, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
+	weather_label = _label(_root, "", 18, Color(0.9, 0.9, 0.95, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	_toast_label = _label(_root, "", 24, Color.WHITE)
 	_toast_label.modulate.a = 0.0
 
@@ -188,6 +193,8 @@ func _build_buttons() -> void:
 		_btn(g[0], g[1], g[2]).set_font_px(19)
 	_btn("refuel", "تزود بالوقود", Color(1.0, 0.85, 0.2)).set_font_px(24)
 	buttons["refuel"].visible = false
+	_btn("workshop", "الورشة", Color(0.85, 0.6, 1.0)).set_font_px(24)
+	buttons["workshop"].visible = false
 	# wire the events
 	buttons["engine"].went_down.connect(func(): engine_pressed.emit())
 	buttons["lights"].went_down.connect(func(): lights_pressed.emit())
@@ -206,6 +213,8 @@ func _build_buttons() -> void:
 	buttons["line"].went_down.connect(func(): line_pressed.emit())
 	buttons["exit_bus"].went_down.connect(func(): exit_bus_pressed.emit())
 	buttons["interact"].went_down.connect(func(): interact_pressed.emit())
+	buttons["missions"].went_down.connect(func(): missions_pressed.emit())
+	buttons["workshop"].went_down.connect(func(): workshop_pressed.emit())
 
 func _build_edit_banner() -> void:
 	_edit_banner = Panel.new()
@@ -248,6 +257,8 @@ func default_rect(id: String) -> Rect2:
 			return Rect2(Vector2(vp.x - m - 300.0 * s - gap, vp.y - m - 170.0 * s), Vector2(150, 170) * s)
 		"refuel":
 			return Rect2(Vector2(vp.x * 0.5 - 130.0, 110.0), Vector2(260, 64))
+		"workshop":
+			return Rect2(Vector2(vp.x * 0.5 - 130.0, 182.0), Vector2(260, 64))
 	for i in range(GRID.size()):
 		if GRID[i][0] == id:
 			var gs: float = minf(s, 1.0)
@@ -322,6 +333,8 @@ func layout() -> void:
 	hail_label.size = Vector2(380, 28)
 	line_label.position = Vector2(vp.x * 0.5 - 190.0, 184)
 	line_label.size = Vector2(380, 26)
+	weather_label.position = Vector2(vp.x * 0.5 - 190.0, 210)
+	weather_label.size = Vector2(380, 24)
 	_toast_label.position = Vector2(vp.x * 0.5 - 330.0, 88)
 	_toast_label.size = Vector2(660, 40)
 	_edit_banner.position = Vector2(vp.x * 0.5 - 340.0, 60)
@@ -430,6 +443,7 @@ func release_all() -> void:
 	_touches.clear()
 	_cam_finger = -99
 
+var workshop_prompt: bool = false
 func update_values(bus: Microbus, station_prompt: bool) -> void:
 	_speed_label.text = str(int(round(bus.speed_kmh)))
 	_gear_label.text = "غ " + bus.gearbox.gear_label()
@@ -462,6 +476,7 @@ func update_values(bus: Microbus, station_prompt: bool) -> void:
 	buttons["gear_dn"].enabled = not bus.gearbox.automatic
 	if not edit_mode:
 		buttons["refuel"].visible = station_prompt
+		buttons["workshop"].visible = workshop_prompt
 
 func toast(text: String, kind: String = "info") -> void:
 	var col := Color.WHITE
