@@ -216,3 +216,120 @@ static func lines(station_town: String, lines: Array, on_pick: Callable, on_clos
 	close.pressed.connect(func(): on_close.call())
 	box.add_child(close)
 	return d["shade"]
+
+## Supermarket (spec section 23): buy products into the inventory, use items
+## from the bag. life is the LifeManager; on_change refreshes HUD stats.
+static func shop(shop_name: String, life: LifeManager, on_close: Callable) -> Control:
+	var d: Dictionary = _base(shop_name, Vector2(640, 560))
+	var box: VBoxContainer = d["box"]
+	var info := Label.new()
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 20)
+	box.add_child(info)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(580, 330)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vb)
+	box.add_child(scroll)
+	var refresh := func():
+		info.text = "فلوسك: %d ج   |   الطاقة: %d%%" % [GameState.money, int(GameState.energy)]
+	var buy_title := Label.new()
+	buy_title.text = "- اشتري -"
+	buy_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	buy_title.add_theme_font_size_override("font_size", 20)
+	vb.add_child(buy_title)
+	for p in Economy.SHOP_PRODUCTS:
+		var b := _btn("%s - %d ج (+%d طاقة)" % [p["name"], p["price"], p["energy"]], 20)
+		var prod: Dictionary = p
+		b.pressed.connect(func():
+			if life.buy_product(prod):
+				refresh.call()
+			else:
+				GameState.message.emit("فلوسك مش كفاية", "bad"))
+		vb.add_child(b)
+	var use_title := Label.new()
+	use_title.text = "- الشنطة (كل / اشرب) -"
+	use_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	use_title.add_theme_font_size_override("font_size", 20)
+	vb.add_child(use_title)
+	var use_row := HBoxContainer.new()
+	use_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(use_row)
+	var rebuild_bag := func():
+		for c in use_row.get_children():
+			c.queue_free()
+		for p in Economy.SHOP_PRODUCTS:
+			var n: int = int(GameState.inventory.get(p["id"], 0))
+			if n <= 0:
+				continue
+			var b := _btn("%s x%d" % [p["name"], n], 18)
+			var pid: String = p["id"]
+			b.pressed.connect(func():
+				life.use_product(pid)
+				refresh.call())
+			use_row.add_child(b)
+	refresh.call()
+	rebuild_bag.call()
+	# rebuild the bag counts after every buy/use
+	var timer := Timer.new()
+	timer.wait_time = 1.0
+	timer.autostart = true
+	timer.timeout.connect(func(): refresh.call(); rebuild_bag.call())
+	d["shade"].add_child(timer)
+	var close := _btn("خروج", 26)
+	close.pressed.connect(func(): on_close.call())
+	box.add_child(close)
+	return d["shade"]
+
+## House door (spec section 24): buy the house or enter it when owned.
+static func house_door(h: Dictionary, life: LifeManager, on_enter: Callable, on_close: Callable) -> Control:
+	var d: Dictionary = _base(h["name"], Vector2(560, 330))
+	var box: VBoxContainer = d["box"]
+	var info := Label.new()
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 22)
+	info.text = "بيتك - ادخل براحتك" if h["owned"] else "السعر: %d ج   |   فلوسك: %d ج" % [h["price"], GameState.money]
+	box.add_child(info)
+	if h["owned"]:
+		var enter := _btn("دخول البيت", 24)
+		enter.pressed.connect(func(): on_enter.call())
+		box.add_child(enter)
+	else:
+		var buy := _btn("اشتري البيت", 24)
+		buy.pressed.connect(func():
+			if life.buy_house(h):
+				GameState.message.emit("مبروك! البيت بقى بتاعك", "good")
+				on_close.call()
+			else:
+				GameState.message.emit("فلوسك مش كفاية للبيت ده", "bad"))
+		box.add_child(buy)
+	var close := _btn("خروج", 26)
+	close.pressed.connect(func(): on_close.call())
+	box.add_child(close)
+	return d["shade"]
+
+## Inside an owned house: rest, save, leave.
+static func house_inside(h: Dictionary, on_sleep: Callable, on_save: Callable, on_exit: Callable) -> Control:
+	var d: Dictionary = _base("بيتك - " + h["name"], Vector2(560, 360))
+	var box: VBoxContainer = d["box"]
+	var info := Label.new()
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 20)
+	box.add_child(info)
+	var refresh := func():
+		info.text = "الطاقة: %d%%   |   فلوسك: %d ج" % [int(GameState.energy), GameState.money]
+	refresh.call()
+	var sleep_btn := _btn("نام (ترجع الطاقة كاملة)", 22)
+	sleep_btn.pressed.connect(func():
+		on_sleep.call()
+		refresh.call())
+	box.add_child(sleep_btn)
+	var save_btn := _btn("احفظ اللعبة", 22)
+	save_btn.pressed.connect(func(): on_save.call())
+	box.add_child(save_btn)
+	var exit_btn := _btn("اخرج من البيت", 24)
+	exit_btn.pressed.connect(func(): on_exit.call())
+	box.add_child(exit_btn)
+	return d["shade"]
