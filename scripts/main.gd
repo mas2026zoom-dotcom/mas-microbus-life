@@ -9,6 +9,8 @@ const SAFE_REWARD_MONEY := 5
 
 var world: City
 var bus: Microbus
+var traffic: TrafficManager
+var pedestrians: PedestrianManager
 var rig: CameraRig
 var audio: Node
 var hud: Hud
@@ -31,6 +33,12 @@ func _ready() -> void:
 	audio = preload("res://scripts/audio/engine_audio.gd").new()
 	add_child(audio)
 	bus.audio = audio
+	traffic = TrafficManager.new()
+	traffic.city = world
+	traffic.bus = bus
+	add_child(traffic)
+	pedestrians = PedestrianManager.new()
+	add_child(pedestrians)
 	rig = CameraRig.new()
 	add_child(rig)
 	rig.target = bus
