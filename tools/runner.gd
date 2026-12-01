@@ -42,6 +42,39 @@ func _physics_process(_dt: float) -> void:
 	if sim == "redlight":
 		_sim_redlight()
 		return
+	if sim == "board":
+		if _pframes == 1:
+			main.bus.global_position = Vector3(45, 1.2, 36)
+			main.bus.linear_velocity = Vector3.ZERO
+		if _pframes % 60 == 0:
+			print("SIM board t=", _pframes, " riding=", main.passengers.riding.size(), " walkers=", main.passengers._walkers.size(), " money=", GameState.money)
+		if _pframes == 420:
+			var n: int = main.passengers.riding.size()
+			print("SIM board ", "PASS" if n >= 2 else "FAIL", " riding=", n)
+			get_tree().quit()
+		return
+	if sim == "alight":
+		if _pframes == 1:
+			main.bus.global_position = Vector3(45, 1.2, 36)
+			main.bus.linear_velocity = Vector3.ZERO
+			print("SIM alight: boarding phase")
+		if _pframes == 420:
+			if main.passengers.riding.is_empty():
+				print("SIM alight FAIL (nobody boarded)")
+				get_tree().quit()
+				return
+			var dest: String = main.passengers.riding[0]["dest"]
+			var sp: Vector3 = PassengerManager.STOPS[dest]
+			main.bus.global_position = Vector3(sp.x, 1.2, sp.z)
+			main.bus.linear_velocity = Vector3.ZERO
+			print("SIM alight: moved to stop ", dest, " riding=", main.passengers.riding.size(), " money=", GameState.money)
+		if _pframes == 700:
+			var left: int = main.passengers.riding.size()
+			var paid: int = GameState.total_fares
+			print("SIM alight riding_left=", left, " fares=", paid, " delivered=", GameState.passengers_delivered)
+			print("SIM alight ", "PASS" if paid > 0 and GameState.passengers_delivered > 0 else "FAIL")
+			get_tree().quit()
+		return
 	if sim == "peds":
 		var pm: PedestrianManager = main.pedestrians
 		for i in range(mini(6, pm._peds.size())):
