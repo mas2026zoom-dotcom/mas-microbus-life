@@ -20,6 +20,10 @@ var houses: Array = []
 var inventory: Dictionary = {}
 var missions: Dictionary = {}
 var total_distance_m: float = 0.0
+var passengers_delivered: int = 0
+var total_fares: int = 0
+var total_fines: int = 0
+var fuel_spent: int = 0
 var settings: Dictionary = {}
 
 func _init() -> void:
@@ -57,6 +61,8 @@ func to_dict() -> Dictionary:
 		"player_yaw": player_yaw, "current_line": current_line, "houses": houses,
 		"inventory": inventory, "missions": missions,
 		"total_distance_m": total_distance_m, "settings": settings,
+		"passengers_delivered": passengers_delivered, "total_fares": total_fares,
+		"total_fines": total_fines, "fuel_spent": fuel_spent,
 	}
 
 ## Missing keys keep their defaults, so saves from older versions keep working.
@@ -75,6 +81,10 @@ func from_dict(d: Dictionary) -> void:
 	inventory = d.get("inventory", inventory)
 	missions = d.get("missions", missions)
 	total_distance_m = float(d.get("total_distance_m", total_distance_m))
+	passengers_delivered = int(d.get("passengers_delivered", passengers_delivered))
+	total_fares = int(d.get("total_fares", total_fares))
+	total_fines = int(d.get("total_fines", total_fines))
+	fuel_spent = int(d.get("fuel_spent", fuel_spent))
 	var s: Dictionary = d.get("settings", {})
 	var base: Dictionary = default_settings()
 	for k in base.keys():
