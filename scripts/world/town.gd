@@ -39,7 +39,7 @@ func setup(tname: String, pos: Vector3, blocks: int, seed_value: int, city: City
 				var dpt := _rng.randf_range(6.0, 10.0)
 				var h := _rng.randf_range(3.5, 12.0)
 				var bp := bc + Vector3(_rng.randf_range(-14.0, 14.0), h * 0.5, _rng.randf_range(-14.0, 14.0))
-				_solid(Vector3(w, h, dpt), bp, MicrobusBuilder.mat(palettes[_rng.randi() % palettes.size()], 0.9), 0.0, "building")
+				_solid(Vector3(w, h, dpt), bp, MicrobusBuilder.mat(palettes[_rng.randi() % palettes.size()], 0.9), 0.0, "building", 650.0)
 	# palms along the first street
 	for t in range(0, int(span) + 1, 30):
 		_palm(Vector3(-T_ROAD * 0.5 - 2.5, 0, float(t)))
@@ -86,7 +86,7 @@ func setup(tname: String, pos: Vector3, blocks: int, seed_value: int, city: City
 	# small canopy so the fuel station is visible
 	_solid(Vector3(10.0, 0.4, 8.0), Vector3(span + 12.0, 3.6, span * 0.5), MicrobusBuilder.mat(Color(0.9, 0.2, 0.15), 0.7), 0.0, "obstacle")
 
-func _solid(size: Vector3, pos: Vector3, mat: Material, y_rot: float = 0.0, layer_name: String = "") -> StaticBody3D:
+func _solid(size: Vector3, pos: Vector3, mat: Material, y_rot: float = 0.0, layer_name: String = "", visible_range: float = 0.0) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.position = pos
 	b.rotation.y = y_rot
@@ -95,6 +95,10 @@ func _solid(size: Vector3, pos: Vector3, mat: Material, y_rot: float = 0.0, laye
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = mat
+	if visible_range > 0.0:
+		mi.visibility_range_end = visible_range
+		mi.visibility_range_end_margin = 20.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	b.add_child(mi)
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
@@ -115,12 +119,16 @@ func _palm(p: Vector3) -> void:
 	trunk.mesh = cyl
 	trunk.position = p + Vector3(0, 2.5, 0)
 	trunk.material_override = MicrobusBuilder.mat(Color(0.45, 0.32, 0.2), 0.95)
+	trunk.visibility_range_end = 300.0
+	trunk.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	add_child(trunk)
 	for a in range(6):
 		var leaf := MeshInstance3D.new()
 		var lb := BoxMesh.new()
 		lb.size = Vector3(0.15, 0.05, 2.4)
 		leaf.mesh = lb
+		leaf.visibility_range_end = 300.0
+		leaf.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		var ang := float(a) * TAU / 6.0
 		leaf.position = p + Vector3(cos(ang) * 1.0, 5.1, sin(ang) * 1.0)
 		leaf.rotation = Vector3(0.0, -ang + PI * 0.5, -0.5)
