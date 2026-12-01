@@ -75,6 +75,30 @@ func _physics_process(_dt: float) -> void:
 			print("SIM alight ", "PASS" if paid > 0 and GameState.passengers_delivered > 0 else "FAIL")
 			get_tree().quit()
 		return
+	if sim == "walk":
+		if _pframes == 1:
+			main._on_exit_bus()
+			print("SIM walk: on_foot=", main._on_foot, " walker_active=", main.walker.active)
+		if _pframes > 10 and _pframes < 200:
+			main.hud.buttons["gas"].is_down = true
+		if _pframes == 200:
+			main.hud.buttons["gas"].is_down = false
+			var d: float = main.walker.global_position.distance_to(main.bus.global_position)
+			print("SIM walk dist=", snappedf(d, 0.1))
+			# walk back: teleport next to the door and re-enter
+			var door: Vector3 = main.bus.global_transform * Vector3(1.6, 0.5, 0.3)
+			main.walker.global_position = door
+			main._on_exit_bus()
+			print("SIM walk reentered on_foot=", main._on_foot)
+			print("SIM walk ", "PASS" if d > 4.0 and not main._on_foot else "FAIL")
+			get_tree().quit()
+		return
+	if sim == "shop":
+		if _pframes == 1:
+			main._on_exit_bus()
+			main.walker.global_position = Vector3(98.5, 0.5, 142)
+			main.walker.rotation.y = PI
+		return
 	if sim == "peds":
 		var pm: PedestrianManager = main.pedestrians
 		for i in range(mini(6, pm._peds.size())):
