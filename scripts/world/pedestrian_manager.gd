@@ -64,8 +64,17 @@ func _place(e: Dictionary) -> void:
 	e["node"].position = Vector3(x, 0.03, z)
 	e["node"].rotation.y = atan2(e["dir"], 0.0) if e["horizontal"] else (0.0 if e["dir"] > 0.0 else PI)
 
+## Phase 8: quality scaling - extra pedestrians sleep.
+func set_max_active(n: int) -> void:
+	for i in range(_peds.size()):
+		var on: bool = i < n
+		_peds[i]["active"] = on
+		(_peds[i]["node"] as Node3D).visible = on
+
 func _physics_process(dt: float) -> void:
 	for e in _peds:
+		if not e.get("active", true):
+			continue
 		e["pos"] += e["dir"] * e["speed"] * dt
 		if e["pos"] < 6.0:
 			e["pos"] = 6.0
