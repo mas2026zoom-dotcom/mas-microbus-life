@@ -333,3 +333,106 @@ static func house_inside(h: Dictionary, on_sleep: Callable, on_save: Callable, o
 	exit_btn.pressed.connect(func(): on_exit.call())
 	box.add_child(exit_btn)
 	return d["shade"]
+
+## Workshop (spec section 25): engine / speed / fuel-economy upgrades.
+## Prices come only from EconomyManager.
+static func workshop(bus: Microbus, on_close: Callable) -> Control:
+	var d: Dictionary = _base("الورشة - تطوير المكروباص", Vector2(640, 560))
+	var box: VBoxContainer = d["box"]
+	var info := Label.new()
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 20)
+	box.add_child(info)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(580, 350)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vb)
+	box.add_child(scroll)
+	var refresh := func():
+		var u: Dictionary = GameState.upgrades
+		var eng: Dictionary = Economy.ENGINE_TIERS[clampi(int(u.get("engine", 0)), 0, Economy.ENGINE_TIERS.size() - 1)]
+		info.text = "فلوسك: %d ج   |   المحرك: %s   |   أقصى سرعة: %d كم/س" % [GameState.money, eng["name"], int(Economy.max_speed_kmh(u))]
+	# engine tiers
+	for i in range(1, Economy.ENGINE_TIERS.size()):
+		var t: Dictionary = Economy.ENGINE_TIERS[i]
+		var idx := i
+		var b := _btn("محرك: %s - %d ج" % [t["name"], t["price"]], 19)
+		b.pressed.connect(func():
+			if int(GameState.upgrades.get("engine", 0)) >= idx:
+				GameState.message.emit("عندك المحرك ده أو أحسن", "info")
+			elif GameState.money < int(t["price"]):
+				GameState.message.emit("فلوسك مش كفاية", "bad")
+			else:
+				GameState.add_money(-int(t["price"]), t["name"])
+				GameState.upgrades["engine"] = idx
+				GameState.message.emit("اتركب: " + str(t["name"]), "good")
+				SaveSystem.save_game()
+			refresh.call())
+		vb.add_child(b)
+	# speed upgrades
+	for i in range(Economy.SPEED_UPGRADES.size()):
+		var su: Array = Economy.SPEED_UPGRADES[i]
+		var idx := i + 1
+		var b := _btn("سرعة قصوى %d كم/س - %d ج" % [su[0], su[1]], 19)
+		b.pressed.connect(func():
+			if int(GameState.upgrades.get("speed", 0)) >= idx:
+				GameState.message.emit("التطوير ده عندك خلاص", "info")
+			elif GameState.money < int(su[1]):
+				GameState.message.emit("فلوسك مش كفاية", "bad")
+			else:
+				GameState.add_money(-int(su[1]), "تطوير سرعة")
+				GameState.upgrades["speed"] = idx
+				GameState.message.emit("السرعة القصوى بقت %d كم/س" % su[0], "good")
+				SaveSystem.save_game()
+			refresh.call())
+		vb.add_child(b)
+	# fuel economy
+	for i in range(Economy.FUEL_ECO_UPGRADES.size()):
+		var fe: Array = Economy.FUEL_ECO_UPGRADES[i]
+		var idx := i + 1
+		var b := _btn("توفير بنزين %d%% - %d ج" % [int(fe[0] * 100), fe[1]], 19)
+		b.pressed.connect(func():
+			if int(GameState.upgrades.get("fuel_eco", 0)) >= idx:
+				GameState.message.emit("التطوير ده عندك خلاص", "info")
+			elif GameState.money < int(fe[1]):
+				GameState.message.emit("فلوسك مش كفاية", "bad")
+			else:
+				GameState.add_money(-int(fe[1]), "توفير بنزين")
+				GameState.upgrades["fuel_eco"] = idx
+				GameState.message.emit("استهلاك البنزين قل %d%%" % int(fe[0] * 100), "good")
+				SaveSystem.save_game()
+			refresh.call())
+		vb.add_child(b)
+	refresh.call()
+	var close := _btn("خروج", 26)
+	close.pressed.connect(func(): on_close.call())
+	box.add_child(close)
+	return d["shade"]
+
+## Missions panel (spec section 28): progress chain + daily missions.
+static func missions(mgr: MissionManager, on_close: Callable) -> Control:
+	var d: Dictionary = _base("المهام والإنجازات", Vector2(640, 560))
+	var box: VBoxContainer = d["box"]
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(580, 400)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vb)
+	box.add_child(scroll)
+	for m in mgr.panel_data():
+		var row := Label.new()
+		row.text = "%s  %s   (%s)" % [m["status"], m["title"], m["reward"]]
+		row.add_theme_font_size_override("font_size", 22)
+		vb.add_child(row)
+		if m["hint"] != "" and m["status"] == "▶":
+			var hint := Label.new()
+			hint.text = "      " + m["hint"]
+			hint.add_theme_font_size_override("font_size", 18)
+			hint.add_theme_color_override("font_color", Color(0.8, 0.8, 0.6))
+			vb.add_child(hint)
+	var close := _btn("خروج", 26)
+	close.pressed.connect(func(): on_close.call())
+	box.add_child(close)
+	return d["shade"]
