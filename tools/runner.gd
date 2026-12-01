@@ -64,7 +64,7 @@ func _physics_process(_dt: float) -> void:
 				get_tree().quit()
 				return
 			var dest: String = main.passengers.riding[0]["dest"]
-			var sp: Vector3 = PassengerManager.STOPS[dest]
+			var sp: Vector3 = PassengerManager.CITY_STOPS[dest]
 			main.bus.global_position = Vector3(sp.x, 1.2, sp.z)
 			main.bus.linear_velocity = Vector3.ZERO
 			print("SIM alight: moved to stop ", dest, " riding=", main.passengers.riding.size(), " money=", GameState.money)
