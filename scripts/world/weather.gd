@@ -13,6 +13,7 @@ var city: City
 var bus: Microbus
 
 var raining := false
+var quality := 1            # 0 low, 1 medium, 2 high (set from settings)
 var _rng := RandomNumberGenerator.new()
 var _change_in := 120.0
 var _rain: CPUParticles3D
@@ -83,7 +84,8 @@ func _physics_process(dt: float) -> void:
 	var elev: float = sin((h - 6.0) / 12.0 * PI) * 70.0
 	city.sun.rotation_degrees = Vector3(-maxf(elev, 4.0), 35.0, 0.0)
 	city.sun.light_energy = lerpf(0.05, 0.95, f)
-	city.sun.shadow_enabled = day_f > 0.05
+	city.sun.shadow_enabled = day_f > 0.05 and quality > 0
+	_rain.amount = [250, 450, 700][clampi(quality, 0, 2)]
 
 ## Short HUD text: clock + weather.
 func hud_text() -> String:
