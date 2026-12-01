@@ -112,9 +112,11 @@ jobs:
       - name: Export AAB for Play Console (Gradle build)
         timeout-minutes: 40
         run: |
-          # --install-android-build-template must share ONE godot call with the
-          # export; on its own the editor stays open and the step hangs.
-          godot --headless --install-android-build-template --export-release "Android AAB" build/mas-microbus-life.aab
+          # Install the gradle build template, then place the keystore where the
+          # gradle project resolves it (android/build), then export.
+          godot --headless --install-android-build-template --quit
+          cp debug.keystore android/build/debug.keystore
+          godot --headless --export-release "Android AAB" build/mas-microbus-life.aab
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
