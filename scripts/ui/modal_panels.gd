@@ -192,3 +192,27 @@ static func station(bus: Microbus, on_close: Callable) -> Control:
 	close.pressed.connect(func(): on_close.call())
 	box.add_child(close)
 	return d["shade"]
+
+## Route-line picker shown inside a station (spec section 3: نظام الخريطة/الخطوط).
+## lines: [{"to": String, "km": float}]; on_pick(to) gets "" for the city line.
+static func lines(station_town: String, lines: Array, on_pick: Callable, on_close: Callable) -> Control:
+	var d: Dictionary = _base("موقف " + station_town + " - اختر الخط", Vector2(620, 520))
+	var box: VBoxContainer = d["box"]
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(560, 330)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vb)
+	box.add_child(scroll)
+	var city_btn := _btn("خط داخلي - جوه " + station_town, 22)
+	city_btn.pressed.connect(func(): on_pick.call(""))
+	vb.add_child(city_btn)
+	for ln in lines:
+		var b := _btn("خط %s - %s   (%.1f كم)" % [station_town, ln["to"], ln["km"]], 22)
+		var dest: String = ln["to"]
+		b.pressed.connect(func(): on_pick.call(dest))
+		vb.add_child(b)
+	var close := _btn("خروج", 26)
+	close.pressed.connect(func(): on_close.call())
+	box.add_child(close)
+	return d["shade"]
