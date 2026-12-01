@@ -19,6 +19,10 @@ var walker: PlayerWalker
 var life: LifeManager
 var _on_foot := false
 var _life_ui: Control
+var missions: MissionManager
+var weather: Weather
+var workshop_areas: Array = []
+var _workshop_ui: Control
 var rig: CameraRig
 var audio: Node
 var hud: Hud
@@ -106,6 +110,8 @@ func _connect() -> void:
 	hud.line_pressed.connect(_open_lines)
 	hud.exit_bus_pressed.connect(_on_exit_bus)
 	hud.interact_pressed.connect(_on_interact)
+	hud.missions_pressed.connect(_open_missions)
+	hud.workshop_pressed.connect(_open_workshop)
 	hud.layout_saved.connect(func(): SaveSystem.save_game(); hud.toast("مكان الأزرار اتحفظ", "good"))
 	hud.camera_drag.connect(func(rel: Vector2): rig.add_drag(rel))
 	hud.camera_drag_end.connect(rig.end_drag)
@@ -183,6 +189,8 @@ func _on_crash(impact: float, other: Node) -> void:
 	hud.toast(msg, "bad")
 
 func _physics_process(dt: float) -> void:
+	if weather != null and hud != null and hud.weather_label != null:
+		hud.weather_label.text = weather.hud_text()
 	_since_crash += dt
 	# controls: touch HUD plus keyboard for desktop testing
 	var steer: float = hud.steer_input()
@@ -357,6 +365,15 @@ func _build_region() -> void:
 	life.city = world
 	add_child(life)
 	life.setup_shops([Vector3(98.5, 0, 150), Vector3(188.5, 0, 98.5), Vector3(278.5, 0, 240)], town_stations)
+	_build_workshops()
+	missions = MissionManager.new()
+	missions.passengers = passengers
+	add_child(missions)
+	# weather + day-night (phase 7)
+	weather = Weather.new()
+	weather.city = world
+	weather.bus = bus
+	add_child(weather)
 	life.setup_houses([
 		{"id": "house_improved_d", "name": "بيت محسن - دمنهور", "pos": Vector3(150, 0, 188.5), "price": 5000},
 		{"id": "house_big_d", "name": "بيت كبير - دمنهور", "pos": Vector3(320, 0, 98.5), "price": 12000},
@@ -418,6 +435,71 @@ func _update_line_label() -> void:
 	var mins: int = int(ceil(km / 0.6))   # ~36 km/h average
 	hud.line_label.text = "خط %s • متبقي %.1f كم • ~%d د" % [GameState.current_line, km, mins]
 
+
+# ------------------------------------------------------------ workshops + missions (phase 6)
+func _build_workshops() -> void:
+	var spots: Array = [Vector3(188.5, 0, 200)]   # دمنهور
+	for tname in ["أبو حمص", "كفر الدوار", "إيتاي البارود", "شبراخيت", "الرحمانية", "كوم حمادة"]:
+		spots.append(town_stations[tname] + Vector3(-14.0, 0, -10.0))
+	for sp in spots:
+		var b := StaticBody3D.new()
+		b.position = sp + Vector3(0, 2.5, 0)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(12.0, 5.0, 9.0)
+		mi.mesh = bm
+		mi.material_override = MicrobusBuilder.mat(Color(0.5, 0.45, 0.55), 0.85)
+		b.add_child(mi)
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = bm.size
+		cs.shape = bs
+		b.add_child(cs)
+		b.add_to_group("building")
+		add_child(b)
+		var sign := Label3D.new()
+		sign.text = "🔧 ورشة"
+		sign.font_size = 100
+		sign.pixel_size = 0.02
+		sign.position = sp + Vector3(0, 5.6, 0)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.font = load("res://fonts/Cairo.ttf")
+		add_child(sign)
+		var fa := Area3D.new()
+		fa.position = sp + Vector3(0, 1.5, 0)
+		var fcs := CollisionShape3D.new()
+		var fbs := BoxShape3D.new()
+		fbs.size = Vector3(18.0, 4.0, 15.0)
+		fcs.shape = fbs
+		fa.add_child(fcs)
+		add_child(fa)
+		workshop_areas.append(fa)
+
+func _in_workshop() -> bool:
+	for a in workshop_areas:
+		if a.overlaps_body(bus):
+			return true
+	return false
+
+func _open_workshop() -> void:
+	if _workshop_ui != null:
+		return
+	if bus.speed_kmh > 3.0:
+		hud.toast("قف الأول جوه الورشة", "warn")
+		return
+	_workshop_ui = ModalPanels.workshop(bus, _close_workshop)
+	hud.add_modal(_workshop_ui)
+
+func _close_workshop() -> void:
+	hud.close_modal(_workshop_ui)
+	_workshop_ui = null
+
+func _open_missions() -> void:
+	if _workshop_ui != null or _life_ui != null:
+		return
+	_workshop_ui = ModalPanels.missions(missions, _close_workshop)
+	hud.add_modal(_workshop_ui)
+
 # ------------------------------------------------------------ traffic lights
 func _process_signals() -> void:
 	var fwd: Vector3 = -bus.global_transform.basis.z
@@ -466,6 +548,7 @@ func _process_signals() -> void:
 
 func _process(_dt: float) -> void:
 	var near_station: bool = world.in_fuel_area(bus) and bus.speed_kmh < 3.0
+	hud.workshop_prompt = _in_workshop() and bus.speed_kmh < 3.0 and not hud.modal_open
 	hud.update_values(bus, near_station and not hud.modal_open)
 	var f: Vector3 = -bus.global_transform.basis.z
 	hud.minimap.set_state(bus.global_position, atan2(-f.x, -f.z))
