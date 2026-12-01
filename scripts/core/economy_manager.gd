@@ -29,6 +29,16 @@ const HOUSE_PRICES := {
 	"house_compound": 15000, "villa_small": 25000, "villa_mid": 40000, "villa_big": 80000,
 }
 
+## Supermarket products (spec section 23): price and energy restore.
+const SHOP_PRODUCTS := [
+	{"id": "eesh", "name": "عيش", "price": 10, "energy": 12},
+	{"id": "maya", "name": "مياه", "price": 5, "energy": 5},
+	{"id": "shay", "name": "شاي", "price": 15, "energy": 9},
+	{"id": "wagba", "name": "وجبة", "price": 40, "energy": 35},
+	{"id": "moz", "name": "موز", "price": 12, "energy": 10},
+	{"id": "hzm", "name": "احتياجات منزل", "price": 60, "energy": 0},
+]
+
 const FINE_RED_LIGHT_MONEY := 50
 const FINE_RED_LIGHT_POINTS := 5
 const FINE_CAR_CRASH_POINTS := 10
