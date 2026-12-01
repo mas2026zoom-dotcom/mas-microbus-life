@@ -90,7 +90,7 @@
 شوف `BUGS.md`.
 
 ## Last Build
-آخر build متأكد منه: release `apk-r16` (1 ديسمبر 2026 حوالي 4:40 ص) وحجمه حوالي 24.7 MB واتفحص (zip سليم، classes.dex، مكتبة Godot arm64). فيه إصلاح عطل الفتيس. لم يُجرب على موبايل بعد. ملاحظة: التوقيع اتغير عن النسخ القديمة، فأول تثبيت محتاج مسح النسخة القديمة مرة واحدة.
+آخر build متأكد منه: release `apk-r63` (1 ديسمبر 2026 حوالي 6:40 ص) وحجمه حوالي 24.7 MB واتفحص (zip سليم، classes.dex، مكتبة Godot arm64، وفيه سكريبتات المراحل 6-8 مجمعة - اتأكدنا بمقارنة محتويات الحزمة مع build المرحلة 5). فيه المراحل الثمانية كلها. لم يُجرب على موبايل بعد. الرابط: https://github.com/mas2026zoom-dotcom/mas-microbus-life/releases/download/apk-r63/mas-microbus-life.apk ملاحظة: التوقيع اتغير عن النسخ القديمة، فأول تثبيت محتاج مسح النسخة القديمة مرة واحدة.
 الـ workflow: توقيع ثابت (keystore في `android/debug.keystore.b64`)، كل build بينشر `apk-r<N>` ولا يلمس `apk-latest` إلا بطلب صريح، وخط Cairo بيجي من مستودع google/fonts بدون ما يدخل الـ APK.
 
 ## Next Task
