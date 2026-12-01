@@ -53,10 +53,19 @@ jobs:
           yes | $SM --sdk_root=/usr/lib/android-sdk --licenses > /dev/null || true
           $SM --sdk_root=/usr/lib/android-sdk "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Fetch Cairo font (OFL, see fonts/OFL.txt)
+      - name: Fetch Cairo font sources (OFL, see fonts/OFL.txt)
+        uses: actions/checkout@v4
+        with:
+          repository: google/fonts
+          path: gf
+          sparse-checkout: ofl/cairo
+          sparse-checkout-cone-mode: true
+          fetch-depth: 1
+
+      - name: Copy Cairo font into project
         run: |
-          mkdir -p fonts
-          curl -fsSL -o fonts/Cairo.ttf 'https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf'
+          ls -l gf/ofl/cairo
+          cp "gf/ofl/cairo/Cairo[slnt,wght].ttf" fonts/Cairo.ttf
           ls -l fonts/Cairo.ttf
 
       - name: Import project
