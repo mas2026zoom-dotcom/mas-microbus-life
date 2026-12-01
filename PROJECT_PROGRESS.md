@@ -28,7 +28,8 @@
 شوف `BUGS.md`.
 
 ## Last Build
-لسه ما اتبناش على GitHub Actions (هيتحدث بعد أول Build).
+نجاح على GitHub Actions (run "Update build-apk.yml"، 1 ديسمبر 2026 حوالي 4:05 ص). الـ APK اتنشر على release `apk-latest` وحجمه 25 MB واتفحص (ملف zip سليم، classes.dex ومكتبة Godot arm64 موجودين). لم يُجرب على موبايل بعد.
+بعدها اتعدل الـ workflow: توقيع ثابت (keystore محفوظ في `android/debug.keystore.b64`)، وكل Build بينشر release برقمه (`apk-r<N>`) ولا يلمس `apk-latest` إلا بطلب صريح، وجلب خط Cairo بملف واحد بدل مستودع الخطوط كله (تقليل حجم APK).
 
 ## Next Task
 تجربة الـ APK على موبايل، تصحيح أي مشكلة تحكم أو أداء، وبعدها المرحلة 2 (أول مدينة في دمنهور).
