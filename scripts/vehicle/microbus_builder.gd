@@ -3,8 +3,8 @@ extends RefCounted
 ## Builds the 3D microbus (body, glass, doors, seats, steering wheel, mirrors,
 ## lights, wheels) from primitives. Front of the bus is -Z, driver on the left.
 
-const CREAM := Color(0.93, 0.91, 0.84)
-const WHITE := Color(0.96, 0.96, 0.95)
+const CREAM := Color(0.86, 0.84, 0.76)
+const WHITE := Color(0.88, 0.88, 0.87)
 const STRIPE := Color(0.10, 0.28, 0.62)
 const DARK := Color(0.08, 0.08, 0.09)
 const GLASS := Color(0.45, 0.62, 0.72, 0.22)
@@ -49,26 +49,57 @@ static func build(bus: VehicleBody3D) -> Dictionary:
 	var glass := mat(GLASS, 0.1)
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	# --- lower body, belt stripe, cabin, roof ---
-	box(body, "LowerBody", Vector3(1.94, 0.62, 5.1), Vector3(0, -0.12, 0), paint)
-	box(body, "Stripe", Vector3(1.96, 0.16, 5.12), Vector3(0, 0.26, 0), stripe)
-	box(body, "Hood", Vector3(1.88, 0.55, 1.1), Vector3(0, 0.0, -2.62), paint)
-	box(body, "Cabin", Vector3(1.9, 0.95, 4.05), Vector3(0, 0.84, 0.45), white)
-	box(body, "Roof", Vector3(1.92, 0.08, 4.0), Vector3(0, 1.36, 0.45), white)
-	box(body, "FrontBumper", Vector3(1.96, 0.22, 0.2), Vector3(0, -0.28, -3.2), dark)
-	box(body, "RearBumper", Vector3(1.96, 0.22, 0.2), Vector3(0, -0.28, 2.62), dark)
-	box(body, "Grill", Vector3(1.0, 0.2, 0.04), Vector3(0, -0.02, -3.18), dark)
-	# --- glass: windshield, side windows, rear window ---
-	var ws := box(body, "Windshield", Vector3(1.78, 0.78, 0.05), Vector3(0, 0.82, -1.62), glass, false)
-	ws.rotation_degrees.x = -22.0
-	for z in [-0.9, 0.35, 1.5]:
-		box(body, "WinL", Vector3(0.04, 0.55, 0.95), Vector3(-0.96, 0.84, z), glass, false)
-		box(body, "WinR", Vector3(0.04, 0.55, 0.95), Vector3(0.96, 0.84, z), glass, false)
-	box(body, "RearWin", Vector3(1.5, 0.5, 0.04), Vector3(0, 0.88, 2.48), glass, false)
-	# --- pillars (visible from inside too) ---
-	for z in [-1.4, -0.4, 0.9, 2.45]:
-		box(body, "PillarL", Vector3(0.1, 0.95, 0.1), Vector3(-0.93, 0.84, z), white, false)
-		box(body, "PillarR", Vector3(0.1, 0.95, 0.1), Vector3(0.93, 0.84, z), white, false)
+	# --- v0.3 rounded shell: lofted body, glass band, roof cap, details ---
+	var pm := VMesh.mat(CREAM, 0.28, 0.3)
+	var wm := VMesh.mat(WHITE, 0.3, 0.3)
+	var shell := VMesh.loft([
+		{"z": -3.22, "hw": 0.78, "y0": -0.34, "y1": 0.12, "tw": 0.76, "ch": 0.12},
+		{"z": -3.02, "hw": 0.93, "y0": -0.4, "y1": 0.38, "tw": 0.91, "ch": 0.13},
+		{"z": -2.2, "hw": 0.97, "y0": -0.42, "y1": 0.5, "tw": 0.95, "ch": 0.1},
+		{"z": -1.62, "hw": 0.98, "y0": -0.42, "y1": 0.62, "tw": 0.95, "ch": 0.1},
+		{"z": -1.05, "hw": 0.98, "y0": -0.42, "y1": 1.4, "tw": 0.92, "ch": 0.14},
+		{"z": 2.4, "hw": 0.98, "y0": -0.42, "y1": 1.4, "tw": 0.92, "ch": 0.14},
+		{"z": 2.64, "hw": 0.9, "y0": -0.36, "y1": 1.3, "tw": 0.84, "ch": 0.14},
+	])
+	VMesh.add_mesh(body, shell, pm, Vector3.ZERO, true).name = "Shell"
+	# glass band (transparent, so the interior shows)
+	var glass_band := VMesh.loft([
+		{"z": -1.55, "hw": 0.93, "y0": 0.6, "y1": 0.64, "tw": 0.93, "ch": 0.02},
+		{"z": -1.08, "hw": 1.0, "y0": 0.52, "y1": 1.3, "tw": 0.94, "ch": 0.04},
+		{"z": 2.42, "hw": 1.0, "y0": 0.52, "y1": 1.3, "tw": 0.94, "ch": 0.04},
+	])
+	var gm := VMesh.mat(Color(0.2, 0.32, 0.42, 0.34), 0.05, 0.3)
+	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	VMesh.add_mesh(body, glass_band, gm)
+	# roof cap + roof rack
+	var roof_cap := VMesh.loft([
+		{"z": -1.12, "hw": 0.93, "y0": 1.3, "y1": 1.44, "tw": 0.88, "ch": 0.05},
+		{"z": 2.45, "hw": 0.93, "y0": 1.3, "y1": 1.44, "tw": 0.88, "ch": 0.05},
+	])
+	VMesh.add_mesh(body, roof_cap, wm, Vector3.ZERO, true)
+	var chrome := VMesh.mat(Color(0.8, 0.82, 0.86), 0.2, 0.9)
+	box(body, "RackFloor", Vector3(1.5, 0.04, 2.6), Vector3(0, 1.5, 0.6), dark, false)
+	for sx in [-0.74, 0.74]:
+		box(body, "RackRail", Vector3(0.04, 0.12, 2.6), Vector3(sx, 1.55, 0.6), chrome, false)
+	# blue belt stripe on the sides
+	box(body, "Stripe", Vector3(1.99, 0.16, 4.7), Vector3(0, 0.16, 0.3), stripe, false)
+	# pillars between the windows
+	for z in [-0.4, 0.9, 2.3]:
+		box(body, "PillarL", Vector3(0.05, 0.8, 0.12), Vector3(-0.985, 0.92, z), wm, false)
+		box(body, "PillarR", Vector3(0.05, 0.8, 0.12), Vector3(0.985, 0.92, z), wm, false)
+	# bumpers, grille, plates
+	box(body, "FrontBumper", Vector3(1.9, 0.22, 0.2), Vector3(0, -0.28, -3.24), dark)
+	box(body, "RearBumper", Vector3(1.9, 0.22, 0.2), Vector3(0, -0.28, 2.64), dark)
+	box(body, "Grill", Vector3(0.9, 0.22, 0.05), Vector3(0, 0.02, -3.16), dark, false)
+	for gy in [-0.04, 0.02, 0.08]:
+		box(body, "GrillBar", Vector3(0.86, 0.015, 0.06), Vector3(0, gy, -3.17), chrome, false)
+	box(body, "PlateF", Vector3(0.44, 0.12, 0.04), Vector3(0, -0.27, -3.35), mat(Color(0.9, 0.85, 0.45), 0.6), false)
+	box(body, "PlateR", Vector3(0.44, 0.12, 0.04), Vector3(0, -0.2, 2.68), mat(Color(0.9, 0.85, 0.45), 0.6), false)
+	# wheel arches (dark discs behind the wheels)
+	for sx in [-1.0, 1.0]:
+		for z in [-1.75, 1.35]:
+			var arch := VMesh.add_disc(body, 0.5, 0.04, Vector3(sx * 0.985, -0.15, z), dark, 18)
+			arch.name = "Arch"
 	# --- interior: floor, ceiling, dashboard, seats ---
 	box(body, "Floor", Vector3(1.8, 0.04, 4.6), Vector3(0, -0.4, 0.2), mat(Color(0.22, 0.22, 0.24), 0.95), false)
 	box(body, "Ceiling", Vector3(1.8, 0.03, 3.9), Vector3(0, 1.31, 0.45), mat(Color(0.8, 0.8, 0.78), 0.95), false)
@@ -184,9 +215,20 @@ static func build_wheels(bus: VehicleBody3D) -> Array:
 		mi.material_override = tire
 		mi.rotation_degrees.z = 90.0
 		w.add_child(mi)
+		for side in [-1.0, 1.0]:
+			for sp in range(5):
+				var spoke := MeshInstance3D.new()
+				var sb := BoxMesh.new()
+				sb.size = Vector3(0.03, 0.3, 0.06)
+				spoke.mesh = sb
+				spoke.material_override = hub
+				spoke.position.x = side * 0.14
+				spoke.rotation_degrees.x = float(sp) * 36.0
+				spoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				w.add_child(spoke)
 		var hm := CylinderMesh.new()
-		hm.top_radius = 0.2
-		hm.bottom_radius = 0.2
+		hm.top_radius = 0.24
+		hm.bottom_radius = 0.24
 		hm.height = 0.28
 		hm.radial_segments = 10
 		var hi := MeshInstance3D.new()
