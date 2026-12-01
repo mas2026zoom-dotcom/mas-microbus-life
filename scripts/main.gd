@@ -139,6 +139,13 @@ func apply_settings() -> void:
 			world.sun.directional_shadow_max_distance = 140.0
 			world.env.fog_enabled = true
 			vp.msaa_3d = Viewport.MSAA_2X
+	# phase 8: quality also scales NPC density and weather cost
+	if weather != null:
+		weather.quality = q
+	if traffic != null:
+		traffic.set_max_active([8, 11, 14][q])
+	if pedestrians != null:
+		pedestrians.set_max_active([10, 14, 18][q])
 	hud.layout()
 
 func _open_settings() -> void:
