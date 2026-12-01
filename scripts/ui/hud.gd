@@ -56,6 +56,7 @@ var _stage_label: Label
 var _points_label: Label
 var _level_label: Label
 var _status_label: Label
+var signal_label: Label    # traffic-light approach info, written by main
 var _toast_label: Label
 var _toast_tween: Tween
 var _panels: Dictionary = {}
@@ -148,6 +149,7 @@ func _build_panels() -> void:
 	# top centre status + toast
 	var st := _panel("status")
 	_status_label = _label(st, "", 18)
+	signal_label = _label(_root, "", 20, Color(1.0, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
 	_toast_label = _label(_root, "", 24, Color.WHITE)
 	_toast_label.modulate.a = 0.0
 
@@ -297,7 +299,9 @@ func layout() -> void:
 	# top-centre
 	_place("status", Vector2(vp.x * 0.5 - 190.0, 12), Vector2(380, 38))
 	_status_label.size = Vector2(380, 38)
-	_toast_label.position = Vector2(vp.x * 0.5 - 330.0, 56)
+	signal_label.position = Vector2(vp.x * 0.5 - 190.0, 54)
+	signal_label.size = Vector2(380, 30)
+	_toast_label.position = Vector2(vp.x * 0.5 - 330.0, 88)
 	_toast_label.size = Vector2(660, 40)
 	_edit_banner.position = Vector2(vp.x * 0.5 - 340.0, 60)
 	_edit_banner.size = Vector2(680, 112)
