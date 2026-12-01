@@ -24,6 +24,7 @@ var passengers_delivered: int = 0
 var total_fares: int = 0
 var total_fines: int = 0
 var fuel_spent: int = 0
+var energy: float = 100.0
 var settings: Dictionary = {}
 
 func _init() -> void:
@@ -60,7 +61,7 @@ func to_dict() -> Dictionary:
 		"upgrades": upgrades, "vehicle_id": vehicle_id, "player_pos": player_pos,
 		"player_yaw": player_yaw, "current_line": current_line, "houses": houses,
 		"inventory": inventory, "missions": missions,
-		"total_distance_m": total_distance_m, "settings": settings,
+		"total_distance_m": total_distance_m, "settings": settings, "energy": energy,
 		"passengers_delivered": passengers_delivered, "total_fares": total_fares,
 		"total_fines": total_fines, "fuel_spent": fuel_spent,
 	}
@@ -85,6 +86,7 @@ func from_dict(d: Dictionary) -> void:
 	total_fares = int(d.get("total_fares", total_fares))
 	total_fines = int(d.get("total_fines", total_fines))
 	fuel_spent = int(d.get("fuel_spent", fuel_spent))
+	energy = clampf(float(d.get("energy", energy)), 0.0, 100.0)
 	var s: Dictionary = d.get("settings", {})
 	var base: Dictionary = default_settings()
 	for k in base.keys():
