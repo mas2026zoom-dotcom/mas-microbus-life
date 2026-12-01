@@ -33,12 +33,59 @@ func setup(a: Vector3, b: Vector3) -> void:
 		if fmod(float(i), 2.0) < 1.0:
 			var p: Vector3 = a + dir * t + Vector3(0, 0.12, 0)
 			_mesh_strip(3.0, 0.25, p, yaw, white)
+	_roadside(a, dir, right, length)
 	# lamps every 150 m, alternating sides
 	var lamp_count: int = int(length / 150.0)
 	for i in range(lamp_count):
 		var t: float = 75.0 + float(i) * 150.0
 		var side: float = 1.0 if i % 2 == 0 else -1.0
 		_lamp(a + dir * t + right * side * (WIDTH * 0.5 + 1.2))
+
+func _roadside(a: Vector3, dir: Vector3, right: Vector3, length: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(a.x * 13.0 + a.z * 7.0 + length)
+	var pts: Array = []
+	var t: float = 40.0
+	while t < length - 40.0:
+		for side in [-1.0, 1.0]:
+			if rng.randf() < 0.55:
+				pts.append(a + dir * (t + rng.randf_range(-6.0, 6.0)) + right * side * (WIDTH * 0.5 + rng.randf_range(4.0, 14.0)))
+		t += 22.0
+	if pts.is_empty():
+		return
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.2
+	trunk.bottom_radius = 0.3
+	trunk.height = 3.6
+	trunk.radial_segments = 6
+	var crown := SphereMesh.new()
+	crown.radius = 2.0
+	crown.height = 3.6
+	crown.radial_segments = 8
+	crown.rings = 4
+	var mt := MultiMesh.new()
+	mt.transform_format = MultiMesh.TRANSFORM_3D
+	mt.mesh = trunk
+	mt.instance_count = pts.size()
+	var mc := MultiMesh.new()
+	mc.transform_format = MultiMesh.TRANSFORM_3D
+	mc.mesh = crown
+	mc.instance_count = pts.size()
+	for i in range(pts.size()):
+		var p: Vector3 = pts[i]
+		var sc: float = rng.randf_range(0.8, 1.5)
+		mt.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * sc), Vector3(p.x, 1.8 * sc, p.z)))
+		mc.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.2), sc)), Vector3(p.x, 4.6 * sc, p.z)))
+	var ti := MultiMeshInstance3D.new()
+	ti.multimesh = mt
+	ti.material_override = MicrobusBuilder.mat(Color(0.4, 0.28, 0.17), 0.95)
+	ti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ti)
+	var ci := MultiMeshInstance3D.new()
+	ci.multimesh = mc
+	ci.material_override = MicrobusBuilder.mat(Color(0.18, 0.42, 0.14), 0.9)
+	ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ci)
 
 func _road_box(length: float, width: float, mid: Vector3, yaw: float, mat: Material, y: float) -> void:
 	var b := StaticBody3D.new()
